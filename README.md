@@ -22,7 +22,7 @@ still listed there.
 - `git` and `python3` (3.9 or later) on PATH.
 - CPython 3.11, named in `~/.gradle/gradle.properties` as
   `jython.cpython=/path/to/python3.11`.
-- A JDK 17 to run Gradle.
+- A JDK 17, which Gradle compiles with.
 - A CPython checkout beside the Jython one, at `../cpython`, on a 3.11 tag.
 
 ## Install

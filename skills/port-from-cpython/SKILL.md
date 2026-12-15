@@ -21,16 +21,25 @@ so where it disagrees with CPython 3.11, CPython wins.
 2. **Find its home in `core/`.** Read the class you are extending and one
    finished neighbour before writing; the conventions live there:
    - a type is `Py<Name>.java` holding
-     `static final PyType TYPE = PyType.fromSpec(new PyType.Spec("name", MethodHandles.lookup()))`;
+     `public static final PyType TYPE = PyType.fromSpec(new TypeSpec("name", MethodHandles.lookup()))`,
+     with `.add(Feature...)` or `.remove(Feature...)` for its flags;
    - special methods are private methods named as in Python (`__len__`,
-     `__add__`), found by name, whose signatures must match their `Slot`
-     constant (`Slot.java`);
+     `__add__`), found by name, whose signatures must match their constant
+     in `kernel/SpecialMethod.java`;
    - other methods carry `@PythonMethod` and the parameter annotations in
-     `Exposed.java` (`@Default`, `@Name`, `@PositionalOnly`, ...);
+     `types/Exposed.java` (`@Default`, `@Name`, `@PositionalOnly`, ...);
+   - `str`, `int` and `float` have a second version of each method for the
+     Java class they adopt (`String self`, ...). Exactly one is the primary;
+     the other says `primary = false`, and annotations on its parameters are
+     ignored. Compare `strip` in `PyUnicode.java`;
    - arithmetic for `float`, `int` and `str` is generated: change
      `build-tools/python/lib/core/<Type>.py` or the hand-written half in
      `core/src/main/javaTemplate/`, never the output under `build/`.
-   Done when you know which file each piece goes in.
+   A method that is already exposed may still be wrong. The usual fault is an
+   optional argument with no `@Default` on the primary, which makes it
+   required ("find() takes 3 arguments (2 given)"). Try every argument form
+   from step 1 with `pydiff` and treat each difference as part of the port.
+   Done when you know which file each piece goes in and what already works.
 
 3. **Write the tests first** in the matching JUnit class under
    `core/src/test/java/org/python/` (or a new `<Name>Test.java` beside it),
@@ -39,7 +48,7 @@ so where it disagrees with CPython 3.11, CPython wins.
 4. **Port it.** Keep the C function's structure where Java allows, so a
    reader can follow the two side by side, and mark each port:
    `// Compare CPython <c_function> in <file>.c`. Raise the same exception
-   class with the same message text.
+   type with the same message text: `throw PyErr.format(PyExc.<Type>, ...)`.
    Done when the new tests pass.
 
 5. **Have a fresh reviewer try to break it.** Your tests encode your own

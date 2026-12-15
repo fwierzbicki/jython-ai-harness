@@ -14,7 +14,7 @@ on Jython and asserts every CPython global exists with an equal value.
    `# <name>.py` and a one-line purpose. Module-level code only; the evidence
    is the globals left at the end, so assign each interesting result to a
    variable. Every global left behind must be a type Jython's `marshal` reads
-   (the `register(...)` calls in `org/python/modules/marshal.java`: today bool, int,
+   (the `register(...)` calls in `org/python/modules/MarshalModule.java`: today bool, int,
    float, str, bytes, None, and tuple/list/dict of those). `del` anything else
    (functions, classes, modules, sets, complex) before the end, or the build
    fails in `compile_examples` or the test fails reading the result.
@@ -22,9 +22,10 @@ on Jython and asserts every CPython global exists with an equal value.
 
 2. **Register it.** An example runs only when its name is in a `@ValueSource`
    of `core/src/test/java/org/python/core/CPython311CodeTest.java`:
-   `executeSimple` for straight-line code, `executeBranchAndLoop` for jumps,
-   or a new parameterized method beside them for a new category.
-   Done when the name appears in exactly one execute list.
+   `executeSimple` for straight-line code, `executeBranchAndLoop` for jumps
+   and loops, `executeComplex` when it defines functions, or a new
+   parameterized method beside them for a new category.
+   Done when the name appears in exactly one of those lists.
 
 3. **Confirm it reaches the bytecode intended.** Build test resources
    (`./gradlew :core:processTestResources`) and read

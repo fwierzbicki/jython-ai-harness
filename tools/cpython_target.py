@@ -38,7 +38,11 @@ def from_properties(path):
 
 def configured(cmdline):
     """Return (executable, where it was configured)."""
-    for word in shlex.split(cmdline, posix=True) if cmdline else []:
+    try:
+        words = shlex.split(cmdline)
+    except ValueError:  # quotes that only balance in the shell, as in a heredoc
+        words = cmdline.split()
+    for word in words:
         if word.startswith(f"-P{PROPERTY}="):
             return word.split("=", 1)[1], "-P on the command line"
     gradle_home = Path(os.environ.get("GRADLE_USER_HOME", Path.home() / ".gradle"))

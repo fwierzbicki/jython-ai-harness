@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import checkout  # noqa: E402
 
 ROOT = checkout.ROOT
-TESTS = "core/src/test/"
+TESTS = re.compile(r"core/src/\w*[tT]est/")  # test, kernelTest, concurrencyTest
 WORKFLOWS = ".github/workflows/"
 
 DISABLE = re.compile(r"@(?:[\w.]+\.)?Disabled\w*|\bassume(?:True|False|That)\s*\(|Assumptions\.")
@@ -96,7 +96,7 @@ def findings(base="HEAD", staged=True):
                 if VERSION.search(line):
                     yield f"{path}: target version changed ({line.strip()})"
             continue
-        if not path.startswith(TESTS):
+        if not TESTS.match(path):
             continue
         if code == "D":
             yield f"{path}: deleted"
