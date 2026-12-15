@@ -14,7 +14,7 @@ so a run can neither see another run's work nor the hidden eval cases, and
 cannot touch the checkouts it was made from.
 """
 
-import os, shutil, subprocess, sys
+import hashlib, os, shutil, subprocess, sys, tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -122,6 +122,13 @@ class Workspace:
     def gradle_home(self):
         return self.top / "gradle-home"
 
+    @property
+    def tmp(self):
+        """Scratch space for this workspace's sessions alone. It is outside top
+        because Claude Code replaces a long TMPDIR with one that runs share."""
+        name = hashlib.sha256(str(self.top).encode()).hexdigest()[:12]
+        return Path(tempfile.gettempdir()).resolve() / f"jpa-{name}"
+
     def env(self):
         """Variables that point the tools, the hooks and Gradle at this workspace."""
         return {"CLAUDE_PROJECT_DIR": str(self.jython),
@@ -182,6 +189,7 @@ class Workspace:
 
     def remove(self):
         shutil.rmtree(self.top, ignore_errors=True)
+        shutil.rmtree(self.tmp, ignore_errors=True)
 
 
 def create(name, jython, cpython=None, rev="HEAD", parent=DEFAULT_PARENT):
@@ -204,7 +212,9 @@ def create(name, jython, cpython=None, rev="HEAD", parent=DEFAULT_PARENT):
                 shutil.copy2(HARNESS / part, top / "plugin" / part)
         home = os.environ.get("GRADLE_USER_HOME") or Path.home() / ".gradle"
         seed_gradle_home(home, top / "gradle-home", distribution(top / "jython"))
+        ws = Workspace(top, base)
+        ws.tmp.mkdir(mode=0o700)
     except BaseException:
         shutil.rmtree(top, ignore_errors=True)
         raise
-    return Workspace(top, base)
+    return ws

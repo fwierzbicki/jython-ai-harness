@@ -18,7 +18,7 @@ Jython is compiled first with `./gradlew -q :core:classes` (skip with
 cpython_target.py), which must be the target version.
 """
 
-import argparse, difflib, os, re, subprocess, sys
+import argparse, difflib, functools, os, re, subprocess, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -26,12 +26,30 @@ import checkout, cpython_target  # noqa: E402
 
 ROOT = checkout.ROOT
 CORE = ROOT / "core" / "build"
-CLASSPATH = os.pathsep.join(
-    str(CORE / p) for p in ("classes/java/main", "resources/main"))
+DEPENDENCY = re.compile(r"^\s*implementation\s+['\"]([^:'\"]+):([^:'\"]+):([^:'\"]+)['\"]", re.M)
 PROMPTS = re.compile(r"^(?:(?:>>>|\.\.\.) ?)+")
 BANNER_LINES = 2  # "Jython 3 (prototype) ..." and "Ctrl-D to exit."
 INTERNAL = "internal error: "  # Repl prefix for InterpreterError etc.
-JVM_NOTICE = "Picked up "  # the JVM announcing JAVA_TOOL_OPTIONS
+# The JVM announcing JAVA_TOOL_OPTIONS, and SLF4J that nothing will be logged
+NOTICES = ("Picked up ", "SLF4J(")
+
+
+@functools.lru_cache(maxsize=None)
+def classpath():
+    """What :core:repl runs with: the build, and the jars core.gradle names,
+    from the cache the build filled. (Asking Gradle would cost seconds.)"""
+    home = Path(os.environ.get("GRADLE_USER_HOME") or Path.home() / ".gradle")
+    found = [CORE / "classes/java/main", CORE / "resources/main"]
+    script = (ROOT / "core" / "core.gradle").read_text(encoding="utf-8")
+    # A test suite may repeat one of the main dependencies
+    for group, name, version in dict.fromkeys(DEPENDENCY.findall(script)):
+        cache = home / "caches/modules-2/files-2.1" / group / name / version
+        jar = next(cache.glob(f"*/{name}-{version}.jar"), None)
+        if jar is None:
+            raise RuntimeError(f"{name}-{version}.jar is not in {home}: "
+                               "run ./gradlew :core:classes first")
+        found.append(jar)
+    return os.pathsep.join(map(str, found))
 
 
 def run(argv, source, timeout=None):
@@ -59,7 +77,7 @@ def jython_exceptions(raw):
     found = []
     for line in raw.splitlines():
         line = line.removeprefix(INTERNAL)
-        if line and not line.startswith(JVM_NOTICE) and (not found or found[-1] != line):
+        if line and not line.startswith(NOTICES) and (not found or found[-1] != line):
             found.append(line)
     return found
 
@@ -70,7 +88,7 @@ def compare(source, exe, timeout=None):
     if not source.endswith("\n"):
         source += "\n"
     cpy = run([exe, "-i", "-q"], source, timeout)
-    jy = run(["java", "-cp", CLASSPATH, f"-Djython.cpython={exe}",
+    jy = run(["java", "-cp", classpath(), f"-Djython.cpython={exe}",
               "org.python.util.Repl"], source, timeout)
     return [("stdout", cpy.stdout.splitlines(), jython_stdout(jy.stdout)),
             ("exceptions", cpython_exceptions(cpy.stderr), jython_exceptions(jy.stderr))]
@@ -99,8 +117,13 @@ def main():
             print(b.stdout + b.stderr + "pydiff: build failed", file=sys.stderr)
             return 2
 
+    try:
+        results = compare(source, exe)
+    except RuntimeError as e:
+        print(f"pydiff: {e}", file=sys.stderr)
+        return 2
     same = True
-    for what, want, got in compare(source, exe):
+    for what, want, got in results:
         if want == got:
             print(f"pydiff: {what} match ({len(want)} lines)")
         else:

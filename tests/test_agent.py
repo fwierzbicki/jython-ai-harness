@@ -140,6 +140,13 @@ class SessionTest(Temp):
         self.assertTrue(port_options.sandbox["failIfUnavailable"])
         self.assertFalse(port_options.sandbox["allowUnsandboxedCommands"])
         self.assertFalse({"WebSearch", "WebFetch"} & set(port_options.tools))
+        # A bare Read rule would open the hidden cases to the file tools
+        self.assertFalse({"Read", "Glob", "Grep"} & set(port_options.allowed_tools))
+        self.assertNotIn("blockReads", port_options.settings)
+        files = port_options.sandbox["filesystem"]
+        self.assertEqual([str(Path.home()), tempfile.gettempdir()], files["denyRead"])
+        self.assertIn(str(self.ws.tmp), files["allowRead"])
+        self.assertEqual(str(self.ws.tmp), port_options.env["CLAUDE_CODE_TMPDIR"])
         probe = session.options(self.ws, "probe", session.Budget())
         self.assertEqual(["Read", "Glob", "Grep"], probe.tools)
         # Not seeing the port is what makes the probes independent
@@ -276,6 +283,13 @@ class WorkspaceTest(Temp):
                          git(mine, "diff", "--name-status", "HEAD", branch).strip())
         self.assertEqual("Implement str.partition()",
                          git(mine, "log", "-1", "--format=%B", branch).strip())
+
+    def test_scratch_space_is_private_and_removed(self):
+        other = workspace.Workspace(self.top / "other", "")
+        self.assertNotEqual(self.ws.tmp, other.tmp)
+        self.ws.tmp.mkdir()
+        self.ws.remove()
+        self.assertFalse(self.ws.tmp.exists())
 
     def test_credentials_do_not_reach_the_port(self):
         with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "secret"}):

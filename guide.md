@@ -22,6 +22,18 @@ Only `core/` (the runtime) and `build-tools/` (code generators) are built.
 kept as prior art while the runtime is ported "file by file" onto the new
 foundation. Read them for ideas; write new code in `core/src/main/java`.
 
+`core` is a Java module. Under `org.python`:
+
+| Package | Holds |
+|---|---|
+| `core` | Built-in types (`Py<Name>.java`), builtins and the abstract API; public means client API |
+| `kernel` | How `type` and `object` work; not exported, so public here means internal |
+| `types` | What a type definition uses: `TypeSpec`, `Feature`, the `Exposed` annotations |
+| `support` | `MissingFeature`, `InterpreterError` and other helpers |
+
+`InternalDocs/structure.md` maps the source and `InternalDocs/type_system.md`
+explains type creation: read the second before touching `kernel` or a `TYPE`.
+
 ## CPython 3.11 is required
 
 The build runs CPython to generate opcode constants and compile test
@@ -37,18 +49,19 @@ build will use and how to fix it. Read the CPython sources from a checkout at `.
 
 ## Build and verify
 
-- `./gradlew :core:test`: all unit tests (JUnit 5); add
-  `--tests 'org.python.core.PyListTest'` for one class.
+- `./gradlew :core:test`: the unit tests (JUnit 5), after `:core:kernelTest`,
+  which starts the type system in a fresh JVM per class. Add
+  `--tests 'org.python.core.PyListTest'` for one class. After a change to
+  `kernel` or to type creation, run `:core:concurrencyTest` too.
 - `python3 "${CLAUDE_PLUGIN_ROOT}/tools/pydiff.py" -c 'print([1, 2][::-1])'` (or a file): runs the
   source at a >>> prompt in CPython and in the Jython REPL and diffs stdout
   and the exceptions raised. This is the fastest check that a behaviour
   matches CPython.
 - `./gradlew -q --console=plain :core:repl`: the interactive REPL.
 
-Code targets Java 17 (`--release 17`); CI runs Ubuntu and Windows. Gradle
-7.6 itself must run on JDK 17: a newer JDK fails with "Unsupported class file
-major version". Set `org.gradle.java.home` in `~/.gradle/gradle.properties`
-if `java` on PATH is newer.
+Code targets Java 17, and Gradle compiles it with a JDK 17 toolchain, so one
+must be installed even if Gradle itself runs on a newer JDK. CI runs Ubuntu
+and Windows, and spell-checks `core/src` and `InternalDocs` (`codespell`).
 
 ## Generated code
 
@@ -68,7 +81,10 @@ A class found in `javaTemplate/` but not `src/main/java/` is not missing.
 - New files start with `// Copyright (c)<year> Jython Developers.` and
   `// Licensed to PSF under a contributor agreement.`
 - `MissingFeature` marks a path not yet implemented; `InterpreterError` marks
-  a Jython bug. Python exceptions are Java classes named as in Python.
+  a Jython bug.
+- Raise a Python exception with `throw PyErr.format(PyExc.TypeError, "...", args)`.
+  There are no Java classes `TypeError`, `ValueError` and so on: catch
+  `PyBaseException` and test its type.
 - Commit subjects are imperative and sentence case, without a prefix:
   "Implement flow control opcodes".
 

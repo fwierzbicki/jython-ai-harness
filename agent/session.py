@@ -109,35 +109,42 @@ def options(ws, role, budget, *, model=MODEL, effort=EFFORT, resume=None, schema
             cpython=None, api=False):
     """SDK options for a role: "port" edits the checkout, "probe" only reads CPython."""
     port = role == "port"
-    top = ws.top
-    readable = [str(ws.jython), str(ws.cpython), str(ws.plugin), str(ws.gradle_home)]
+    readable = [str(ws.jython), str(ws.cpython), str(ws.plugin), str(ws.gradle_home),
+                str(ws.tmp)]
     if cpython:  # the interpreter the build runs, which may be under the home directory
         readable.append(str(Path(cpython).resolve().parent.parent))
+    # Reads: file tools need approval outside the working directories, which
+    # "dontAsk" refuses, and the sandbox hides the rest from Bash. Don't add
+    # blockReadsOutsideWorkingDirectories: it also refuses any command that
+    # Claude Code cannot analyse, harmless or not.
+    hidden = [str(Path.home()), str(ws.tmp.parent)]
     settings = {
-        "permissions": {"blockReadsOutsideWorkingDirectories": True,
-                        "blockWritesOutsideWorkingDirectories": True},
+        "permissions": {"blockWritesOutsideWorkingDirectories": True},
         "attribution": {"commit": "", "pr": ""}}
     # The plugin's tools use the system's python3, not the one uv runs us with
     path = [d for d in os.environ.get("PATH", "").split(os.pathsep)
             if Path(d) != Path(sys.prefix) / "bin"]
     env = {**ws.env(), "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+           "CLAUDE_CODE_TMPDIR": str(ws.tmp),
            "PATH": os.pathsep.join(path), "VIRTUAL_ENV": ""}
     if api:
         env["CLAUDE_CODE_SUBPROCESS_ENV_SCRUB"] = "1"  # keep the key from Bash commands
     return sdk.ClaudeAgentOptions(
         model=model, effort=effort, resume=resume, env=env,
         cwd=str(ws.jython if port else ws.cpython),
-        add_dirs=[str(ws.cpython), str(ws.plugin), str(ws.gradle_home)] if port else [],
+        add_dirs=[str(ws.cpython), str(ws.plugin), str(ws.gradle_home),
+                  str(ws.tmp)] if port else [],
         tools=PORT_TOOLS if port else READ_TOOLS,
-        allowed_tools=["Read", "Glob", "Grep"] + (
-            [f"Edit(/{ws.jython}/**)", "Bash", "Skill", "Agent"] if port else []),
+        allowed_tools=[f"Edit(/{ws.jython}/**)", f"Edit(/{ws.tmp}/**)",
+                       "Bash", "Skill", "Agent"] if port else [],
         permission_mode="dontAsk",
         system_prompt={"type": "preset", "preset": "claude_code"},
         plugins=[{"type": "local", "path": str(ws.plugin)}] if port else [],
         setting_sources=[], strict_mcp_config=True, settings=json.dumps(settings),
         sandbox={"enabled": True, "failIfUnavailable": True, "autoAllowBashIfSandboxed": True,
                  "allowUnsandboxedCommands": False, "network": {"allowedDomains": []},
-                 "filesystem": {"allowRead": readable, "allowWrite": [str(ws.gradle_home)],
+                 "filesystem": {"denyRead": hidden, "allowRead": readable,
+                                "allowWrite": [str(ws.gradle_home), str(ws.tmp)],
                                 "denyWrite": [str(ws.cpython), str(ws.plugin)]}},
         max_turns=max(1, budget.turns_left()),
         max_budget_usd=None if budget.usd is None else max(0.01, budget.usd - budget.spent()),

@@ -96,6 +96,8 @@ class HarnessTest(unittest.TestCase):
         self.use_cpython("3.14")
         self.assertEqual(self.decision("check_gradle", command="./gradlew test"), "deny")
         self.assertIsNone(self.decision("check_gradle", command="cat gradlew"))
+        heredoc = "python3 - <<'E'\n1  # it's\nE\n./gradlew test"
+        self.assertEqual(self.decision("check_gradle", command=heredoc), "deny")
         self.assertEqual(self.run_script("tools/cpython_target.py").returncode, 1)
         exe = self.use_cpython("3.11")
         self.assertIsNone(self.decision("check_gradle", command="./gradlew test"))
@@ -116,6 +118,46 @@ class HarnessTest(unittest.TestCase):
                 self.assertEqual(self.run_script("tools/bar_guard.py").returncode,
                                  1 if want else 0)
         self.assertIsNone(self.decision("check_commit", command="git status"))
+
+    def test_bar_covers_every_test_suite(self):
+        self.checkout()
+        for suite in ("kernelTest", "concurrencyTest"):
+            path = f"core/src/{suite}/java/org/python/kernel/FooTest.java"
+            with self.subTest(suite):
+                self.write(path, JAVA)
+                self.git("add", ".")
+                self.git("commit", "-q", "-m", suite)
+                self.write(path, JAVA.replace("@Test", "@Disabled @Test"))
+                self.git("add", ".")
+                self.assertIn("disabled", self.run_script("tools/bar_guard.py").stdout)
+
+    def pydiff(self, code):
+        """Run code in a new process that has imported pydiff for this checkout."""
+        return subprocess.run(
+            [sys.executable, "-c", f"import sys; sys.path.insert(0, {str(HARNESS / 'tools')!r})\n"
+             f"import pydiff\n{code}"], cwd=self.repo, capture_output=True, text=True,
+            env={**os.environ, "CLAUDE_PROJECT_DIR": str(self.repo),
+                 "GRADLE_USER_HOME": str(self.gradle_home)})
+
+    def test_pydiff_classpath(self):
+        self.checkout()
+        self.write("core/core.gradle", "dependencies {\n"
+                   "    implementation 'org.x:lib:1.2'\n    // implementation 'org.x:old:1'\n"
+                   "    implementation project()\n    runtimeOnly 'org.x:run:1'\n"
+                   "    implementation 'org.x:lib:1.2'\n}\n")
+        show = "print(pydiff.classpath().split(pydiff.os.pathsep)[2:])"
+        self.assertIn("lib-1.2.jar is not in", self.pydiff(show).stderr)
+        folder = self.gradle_home / "caches/modules-2/files-2.1/org.x/lib/1.2"
+        for sha, name in (("a1", "lib-1.2-sources.jar"), ("b2", "lib-1.2.jar")):
+            (folder / sha).mkdir(parents=True)
+            (folder / sha / name).write_text("")
+        self.assertEqual(f"{[str(folder / 'b2/lib-1.2.jar')]}", self.pydiff(show).stdout.strip())
+
+    def test_pydiff_ignores_start_up_notices(self):
+        self.checkout()
+        out = self.pydiff('print(pydiff.jython_exceptions("Picked up JAVA_TOOL_OPTIONS: -Dx\\n'
+                          'SLF4J(W): No SLF4J providers were found.\\nTypeError: x\\n"))')
+        self.assertEqual("['TypeError: x']", out.stdout.strip(), out.stderr)
 
     def test_guide(self):
         self.checkout()
