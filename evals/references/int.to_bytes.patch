@@ -1,0 +1,45 @@
+diff --git a/core/src/main/java/org/python/core/PyLong.java b/core/src/main/java/org/python/core/PyLong.java
+index 319959c..732f406 100644
+--- a/core/src/main/java/org/python/core/PyLong.java
++++ b/core/src/main/java/org/python/core/PyLong.java
+@@ -13,6 +13,9 @@ import java.util.Map;
+ 
+ import org.python.base.InterpreterError;
+ import org.python.base.MissingFeature;
++import org.python.core.Exposed.Default;
++import org.python.core.Exposed.KeywordOnly;
++import org.python.core.Exposed.PythonMethod;
+ import org.python.core.PyObjectUtil.NoConversion;
+ import org.python.core.Slot.EmptyException;
+ import org.python.core.stringlib.FloatFormatter;
+@@ -512,6 +515,30 @@ public class PyLong extends AbstractPyObject implements PyDict.Key {
+         }
+     }
+ 
++    // Compare CPython int_to_bytes_impl in longobject.c
++    @PythonMethod(positionalOnly = false)
++    static Object to_bytes(Object self, @Default("1") int length,
++            @Default("big") Object byteorder, @KeywordOnly @Default("0") Object signed)
++            throws Throwable {
++        boolean little = byteorder.toString().equals("little");
++        if (!little && !byteorder.toString().equals("big")) {
++            throw new ValueError("byteorder must be either 'little' or 'big'");
++        }
++        if (length < 0) { throw new ValueError("length argument must be non-negative"); }
++        BigInteger v = asBigInteger(self);
++        boolean sign = Abstract.isTrue(signed);
++        if (!sign && v.signum() < 0) {
++            throw new OverflowError("can't convert negative int to unsigned");
++        }
++        int bits = v.signum() == 0 ? 0 : v.bitLength() + (sign ? 1 : 0);
++        if (bits > 8L * length) { throw new OverflowError("int too big to convert"); }
++        byte[] b = new byte[length];
++        for (int i = 0; i < length; i++) {
++            b[little ? i : length - 1 - i] = v.shiftRight(8 * i).byteValue();
++        }
++        return new PyBytes(b);
++    }
++
+     // @ExposedMethod(doc = BuiltinDocs.long___format___doc)
+     static final Object __format__(Object self, Object formatSpec) {
+ 

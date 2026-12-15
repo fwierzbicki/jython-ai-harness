@@ -1,0 +1,18 @@
+diff --git a/core/src/main/java/org/python/core/PyUnicode.java b/core/src/main/java/org/python/core/PyUnicode.java
+index ddc07bf..3b15d69 100644
+--- a/core/src/main/java/org/python/core/PyUnicode.java
++++ b/core/src/main/java/org/python/core/PyUnicode.java
+@@ -900,11 +900,13 @@ public class PyUnicode implements CraftedPyObject, PyDict.Key {
+     /*
+     @ExposedMethod(doc = BuiltinDocs.unicode_partition_doc)
+     */
++    @PythonMethod(primary = false)
+     PyTuple partition(Object sep) {
+         PyTuple r = partition(delegate, sep);
+         return r != null ? r : Py.tuple(this, "", "");
+     }
+ 
++    @PythonMethod
+     static PyTuple partition(String self, Object sep) {
+         PyTuple r = partition(adapt(self), sep);
+         return r != null ? r : Py.tuple(self, "", "");

@@ -1,0 +1,31 @@
+target = "str.zfill"
+stratum = "expose"
+reduced = false
+pilot = false
+
+# Python sessions, separated by blank lines. CPython supplies the answers.
+cases = '''
+"42".zfill(5)
+
+"-42".zfill(5)
+
+"+42".zfill(5)
+
+"42".zfill(1)
+
+"42".zfill(2)
+
+"".zfill(3)
+
+"-".zfill(3)
+
+"--1".zfill(5)
+
+"abc".zfill(-5)
+
+"42".zfill(True)
+
+"\U0001f600".zfill(3) == "00\U0001f600"
+
+"a-1".zfill(6)
+'''

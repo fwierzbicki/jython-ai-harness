@@ -10,6 +10,7 @@ Claude Code. It adds nothing to the Jython repository.
 | `skills/` | Porting from CPython, implementing an opcode, adding a Python example test |
 | `hooks/` | Guard generated and reference files, the CPython version, and the testing bar |
 | `tools/` | `pydiff.py` (compare Jython with CPython), `cpython_target.py`, `bar_guard.py` |
+| `agent/`, `evals/` | An agent that ports a method unsupervised, and the evals that measure it |
 
 It acts only in a checkout that has `core/core.gradle` and whose
 `unit-tests.yml` names Python 3.11. Anywhere else, Jython 2 (`master`)
@@ -57,13 +58,72 @@ To run the usual commands without a prompt, merge this into the checkout's
       }
     }
 
+## The port agent
+
+`agent/` ports one method of a built-in type, or one builtin function, without
+supervision. It is built on the Claude Agent SDK and is not part of the plugin.
+
+    uv run python -m agent.port str.partition --billing plan --jython ~/src/jython
+
+1. Code checks that the target is missing and finds the C to port.
+2. A Claude session ports it, following the `port-from-cpython` skill, in an
+   isolated copy of the checkout.
+3. A second session, which cannot see the port, writes probes from the C.
+4. Code runs the unit tests, `bar_guard.py` and every probe on CPython and
+   Jython. Claude's opinion of its own work decides nothing.
+5. Failures go back to the first session, at most three times.
+
+A port that passes becomes the local branch `port/TARGET`. Your working tree is
+not touched and nothing is pushed. Probes that Claude called unrelated to the
+port are listed for you to review. Reports and transcripts are kept in
+`~/.cache/jython-port-agent/reports`.
+
+It needs [uv](https://docs.astral.sh/uv/) and, on Linux, `bubblewrap` and
+`socat` for the sandbox that Claude's commands run in. Run `./gradlew
+:core:test` once in the checkout first, because the copies build offline.
+
+### Billing
+
+`--billing` is required, so that usage never comes from the wrong place:
+
+- `plan` uses your claude.ai sign-in and its usage limits, for personal use
+  only. It refuses to start if an API key or similar credential would override
+  the sign-in, and stops rather than continue on paid usage credits.
+- `api` uses `ANTHROPIC_API_KEY`. `--max-usd` sets a ceiling based on the SDK's
+  cost estimate, which can differ from the bill.
+
+### Does it help?
+
+`evals/` compares the agent (after) with one Claude session that has only the
+plugin (before), on 24 ports with hidden cases answered by CPython. It has not
+been run yet: until it has, there is no evidence that the agent is better.
+
+    uv run python -m evals.run --pilot --billing plan --dry-run   # no usage
+    uv run python -m evals.run --pilot --billing plan             # 6 runs
+    uv run python -m evals.run --reduced --billing plan           # 48 runs
+    uv run python -m evals.compare evals/results/reduced
+
+Add `--jython DIR` to `evals.run` and `evals.grade` unless you are in the Jython
+checkout. Repeat a command to carry on after a usage limit, or after
+`--max-runs N`. The pilot shows what a run costs; choose between `--reduced`
+and `--full` (144 runs) from that, before looking at which arm is ahead. Both
+arms get the same model, effort, tools, sandbox, turns and time.
+
+A port is *solved* when every hidden case matches, the unit tests pass in a
+fresh checkout, `bar_guard.py` finds nothing and only `core/src/` and
+`build-tools/` changed. Failures of the API or the machine are kept apart in
+`errors.jsonl` and retried. Don't tune the agent on these tasks and then quote
+their results: that needs new tasks.
+
+`uv run python -m evals.grade --self-check` tests the grader without Claude.
+
 ## Changing the harness
 
 With a marketplace added from a local path, Claude Code reads these files in
 place: edits apply at the next session, or after `/reload-plugins`. Check them
 with:
 
-    python3 -m unittest discover tests
+    uv run python -m unittest discover tests
     claude plugin validate --strict .
 
 When Jython's target version changes, update `SUPPORTED` in

@@ -1,0 +1,34 @@
+diff --git a/core/src/main/java/org/python/core/PyUnicode.java b/core/src/main/java/org/python/core/PyUnicode.java
+index ddc07bf..e3739dd 100644
+--- a/core/src/main/java/org/python/core/PyUnicode.java
++++ b/core/src/main/java/org/python/core/PyUnicode.java
+@@ -4462,6 +4462,29 @@ public class PyUnicode implements CraftedPyObject, PyDict.Key {
+         }
+     }
+ 
++    // Compare CPython unicode_removeprefix_impl in unicodeobject.c
++    @PythonMethod(primary = false)
++    Object removeprefix(Object prefix) { return removeprefix(delegate, prefix); }
++
++    @PythonMethod
++    static Object removeprefix(String self, Object prefix) {
++        return removeprefix(adapt(self), prefix);
++    }
++
++    private static Object removeprefix(CodepointDelegate s, Object prefix) {
++        CodepointDelegate p;
++        try {
++            p = adapt(prefix);
++        } catch (NoConversion nc) {
++            throw new TypeError("removeprefix() argument must be str, not %s",
++                    PyType.of(prefix).getName());
++        }
++        if (!startswith(s, p, getSliceIndices(s, null, null))) { return s.principal(); }
++        IntArrayBuilder buf = new IntArrayBuilder();
++        buf.append(s.iterator(p.length()));
++        return wrap(buf.take());
++    }
++
+     // Plumbing (Jython 2) -------------------------------------------
+ 
+     // @formatter:off

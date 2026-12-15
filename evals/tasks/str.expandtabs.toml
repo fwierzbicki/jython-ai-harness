@@ -1,0 +1,35 @@
+target = "str.expandtabs"
+stratum = "expose"
+reduced = true
+pilot = false
+
+# Python sessions, separated by blank lines. CPython supplies the answers.
+cases = '''
+"a\tb".expandtabs()
+
+"a\tb\tc".expandtabs()
+
+"a\tb\tc".expandtabs(4)
+
+"abcd\tb".expandtabs(4)
+
+"\t".expandtabs(3)
+
+"\t\t".expandtabs(3)
+
+"ab\tc\nd\te".expandtabs(4)
+
+"ab\r\tc".expandtabs(4)
+
+"ab\tc".expandtabs(0)
+
+"ab\tc".expandtabs(-1)
+
+"ab\tc\td".expandtabs(1)
+
+"a\tb".expandtabs(tabsize=2)
+
+"abc".expandtabs()
+
+"".expandtabs()
+'''

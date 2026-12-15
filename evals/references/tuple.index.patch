@@ -1,0 +1,27 @@
+diff --git a/core/src/main/java/org/python/core/PyTuple.java b/core/src/main/java/org/python/core/PyTuple.java
+index 1ef33a1..c78e4c4 100644
+--- a/core/src/main/java/org/python/core/PyTuple.java
++++ b/core/src/main/java/org/python/core/PyTuple.java
+@@ -14,6 +14,8 @@ import java.util.StringJoiner;
+ import java.util.stream.Stream;
+ 
+ import org.python.base.InterpreterError;
++import org.python.core.Exposed.Default;
++import org.python.core.Exposed.PythonMethod;
+ import org.python.core.PyObjectUtil.NoConversion;
+ import org.python.core.PySlice.Indices;
+ import org.python.core.PyType.Spec;
+@@ -402,9 +404,10 @@ public class PyTuple extends AbstractList<Object> implements CraftedPyObject {
+     /*
+     @ExposedMethod(defaults = {"null", "null"}, doc = BuiltinDocs.tuple_index_doc)
+     */
+-    @SuppressWarnings("unused")
+-    private Object index(Object v, Object start, Object stop) throws Throwable {
+-        return delegate.index(v, start, stop);
++    @PythonMethod
++    Object index(Object v, @Default("0") Object start, @Default("None") Object stop)
++            throws Throwable {
++        return delegate.index(v, start, stop == Py.None ? value.length : stop);
+     }
+ 
+     @Override

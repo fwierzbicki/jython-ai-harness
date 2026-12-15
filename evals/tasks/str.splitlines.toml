@@ -1,0 +1,33 @@
+target = "str.splitlines"
+stratum = "expose"
+reduced = true
+pilot = false
+
+# Python sessions, separated by blank lines. CPython supplies the answers.
+cases = '''
+"a\nb".splitlines() == ["a", "b"]
+
+"a\nb\n".splitlines() == ["a", "b"]
+
+"a\r\nb\rc".splitlines() == ["a", "b", "c"]
+
+"a\n\nb".splitlines() == ["a", "", "b"]
+
+"".splitlines() == []
+
+"\n".splitlines() == [""]
+
+"a\r\nb\n".splitlines(True) == ["a\r\n", "b\n"]
+
+"a\nb".splitlines(keepends=True) == ["a\n", "b"]
+
+"a\nb".splitlines(0) == ["a", "b"]
+
+"a\nb".splitlines(2) == ["a\n", "b"]
+
+"a\x0bb\x0cc\x1cd\x85e\u2028f".splitlines() == ["a", "b", "c", "d", "e", "f"]
+
+"a\tb c".splitlines() == ["a\tb c"]
+
+len("\r\r\n\n".splitlines())
+'''

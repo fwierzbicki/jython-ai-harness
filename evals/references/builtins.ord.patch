@@ -1,0 +1,28 @@
+diff --git a/core/src/main/java/org/python/core/BuiltinsModule.java b/core/src/main/java/org/python/core/BuiltinsModule.java
+index c9bbada..84737dd 100644
+--- a/core/src/main/java/org/python/core/BuiltinsModule.java
++++ b/core/src/main/java/org/python/core/BuiltinsModule.java
+@@ -69,6 +69,23 @@ class BuiltinsModule extends JavaModule {
+     @DocString("Return the number of items in a container.")
+     static Object len(Object v) throws Throwable { return PySequence.size(v); }
+ 
++    // Compare CPython builtin_ord in bltinmodule.c
++    @PythonStaticMethod
++    @DocString("Return the Unicode code point for a one-character string.")
++    static Object ord(Object c) throws Throwable {
++        if (!PyUnicode.TYPE.check(c) && !PyBytes.TYPE.check(c)) {
++            throw new TypeError("ord() expected string of length 1, but %.200s found",
++                    PyType.of(c).getName());
++        }
++        int n = PySequence.size(c);
++        if (n != 1) {
++            throw new TypeError("ord() expected a character, but string of length %d found", n);
++        }
++        if (PyBytes.TYPE.check(c)) { return PySequence.getItem(c, 0); }
++        return c instanceof String ? ((String)c).codePointAt(0)
++                : PyUnicode.adapt(c).iterator(0).nextInt();
++    }
++
+     /**
+      * Implementation of {@code max()}.
+      *

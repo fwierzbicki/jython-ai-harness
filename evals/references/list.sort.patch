@@ -1,0 +1,35 @@
+diff --git a/core/src/main/java/org/python/core/PyList.java b/core/src/main/java/org/python/core/PyList.java
+index ba883cb..4016ce1 100644
+--- a/core/src/main/java/org/python/core/PyList.java
++++ b/core/src/main/java/org/python/core/PyList.java
+@@ -17,6 +17,9 @@ import java.util.function.Function;
+ import java.util.function.Supplier;
+ 
+ import org.python.base.InterpreterError;
++import org.python.core.Exposed.Default;
++import org.python.core.Exposed.KeywordOnly;
++import org.python.core.Exposed.PythonMethod;
+ import org.python.core.PyObjectUtil.NoConversion;
+ import org.python.core.PySlice.Indices;
+ import org.python.core.PyType.Spec;
+@@ -531,6 +534,20 @@ public class PyList implements List<Object>, CraftedPyObject {
+         }
+     }
+ 
++    // Compare CPython list_sort_impl in listobject.c
++    @PythonMethod(value = "sort", positionalOnly = false)
++    final synchronized void list_sort(@KeywordOnly @Default("None") Object key,
++            @Default("0") int reverse) throws Throwable {
++        if (key == Py.None) {
++            sortOnValue(reverse != 0);
++        } else {
++            ArrayList<Object> keys = new ArrayList<>();
++            for (Object v : list) { keys.add(Callables.callFunction(key, v)); }
++            Iterator<Object> k = keys.iterator();
++            sortOnKey(v -> k.next(), reverse != 0);
++        }
++    }
++
+     private synchronized void sortOnValue(boolean reverse) throws Throwable {
+ 
+         // We shall sort on values using this (Python) comparator

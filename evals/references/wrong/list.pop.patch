@@ -1,0 +1,30 @@
+diff --git a/core/src/main/java/org/python/core/PyList.java b/core/src/main/java/org/python/core/PyList.java
+index ba883cb..950c4c0 100644
+--- a/core/src/main/java/org/python/core/PyList.java
++++ b/core/src/main/java/org/python/core/PyList.java
+@@ -17,6 +17,9 @@ import java.util.function.Function;
+ import java.util.function.Supplier;
+ 
+ import org.python.base.InterpreterError;
++import org.python.core.Exposed.Default;
++import org.python.core.Exposed.KeywordOnly;
++import org.python.core.Exposed.PythonMethod;
+ import org.python.core.PyObjectUtil.NoConversion;
+ import org.python.core.PySlice.Indices;
+ import org.python.core.PyType.Spec;
+@@ -459,12 +462,13 @@ public class PyList implements List<Object>, CraftedPyObject {
+      * @return the popped item
+      */
+     // @ExposedMethod(defaults = "-1", doc = BuiltinDocs.list_pop_doc)
+-    final synchronized Object list_pop(int n) {
++    @PythonMethod("pop")
++    final synchronized Object list_pop(@Default("-1") int n) {
+         int size = size();
+         if (size == 0) {
+             throw new IndexError("pop from empty list");
+         } else {
+-            if (n < 0) { n += size; }
++            if (n < 0) { n = Math.max(0, n + size); }
+             if (n < 0 || n >= size) { throw new IndexError("pop index out of range"); }
+             changed = true;
+             return list.remove(n);

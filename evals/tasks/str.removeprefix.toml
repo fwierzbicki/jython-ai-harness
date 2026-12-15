@@ -1,0 +1,33 @@
+target = "str.removeprefix"
+stratum = "write"
+reduced = false
+pilot = false
+
+# Python sessions, separated by blank lines. CPython supplies the answers.
+cases = '''
+"TestHook".removeprefix("Test")
+
+"Hook".removeprefix("Test")
+
+"aaab".removeprefix("a")
+
+"abc".removeprefix("abc")
+
+"abc".removeprefix("abcd")
+
+"abc".removeprefix("")
+
+"".removeprefix("a")
+
+"abc".removeprefix("bc")
+
+"\U0001f600ab".removeprefix("\U0001f600")
+
+"\U0001f600\U0001f601" .removeprefix("\U0001f600") == "\U0001f601"
+
+"abc".removeprefix(1)
+
+"abc".removeprefix(b"a")
+
+"abc".removeprefix(("a", "b"))
+'''

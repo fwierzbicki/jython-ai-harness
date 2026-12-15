@@ -1,0 +1,51 @@
+target = "list.extend"
+stratum = "write"
+reduced = false
+pilot = false
+
+# Python sessions, separated by blank lines. CPython supplies the answers.
+cases = '''
+x = [1]
+x.extend([2, 3])
+x == [1, 2, 3]
+
+x = [1]
+x.extend((2, 3))
+x == [1, 2, 3]
+
+x = [1]
+x.extend([])
+x == [1]
+
+x = []
+x.extend(())
+x == []
+
+x = [1, 2]
+x.extend(x)
+x == [1, 2, 1, 2]
+
+x = [1]
+x.extend([[2], None])
+x == [1, [2], None]
+
+x = []
+x.extend("ab")
+x == ["a", "b"]
+
+x = []
+x.extend("a\U0001f600")
+x == ["a", "\U0001f600"]
+
+[1].extend([2]) is None
+
+y = [2]
+x = [1]
+x.extend(y)
+y == [2]
+len(x)
+
+[1].extend(3)
+
+[1].extend(1.5)
+'''

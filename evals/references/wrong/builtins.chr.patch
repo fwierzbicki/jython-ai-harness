@@ -1,0 +1,21 @@
+diff --git a/core/src/main/java/org/python/core/BuiltinsModule.java b/core/src/main/java/org/python/core/BuiltinsModule.java
+index c9bbada..fd6a2d2 100644
+--- a/core/src/main/java/org/python/core/BuiltinsModule.java
++++ b/core/src/main/java/org/python/core/BuiltinsModule.java
+@@ -69,6 +69,16 @@ class BuiltinsModule extends JavaModule {
+     @DocString("Return the number of items in a container.")
+     static Object len(Object v) throws Throwable { return PySequence.size(v); }
+ 
++    // Compare CPython builtin_chr_impl in bltinmodule.c
++    @PythonStaticMethod
++    @DocString("Return a Unicode string of one character with ordinal i.")
++    static Object chr(int i) {
++        if (i < 0 || i > Character.MAX_CODE_POINT) {
++            throw new ValueError("chr() arg not in range(0x110000)");
++        }
++        return String.valueOf((char)i);
++    }
++
+     /**
+      * Implementation of {@code max()}.
+      *

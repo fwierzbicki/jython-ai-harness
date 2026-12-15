@@ -1,0 +1,31 @@
+target = "builtins.chr"
+stratum = "write"
+reduced = true
+pilot = true
+
+# Python sessions, separated by blank lines. CPython supplies the answers.
+cases = '''
+chr(97)
+
+chr(0)
+
+chr(10)
+
+chr(8364) == "\u20ac"
+
+chr(128512) == "\U0001f600"
+
+len(chr(128512))
+
+chr(1114111) == "\U0010ffff"
+
+len(chr(55296))
+
+chr(True)
+
+chr(39)
+
+chr(1114112)
+
+chr(-1)
+'''

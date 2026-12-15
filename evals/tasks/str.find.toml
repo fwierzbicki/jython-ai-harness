@@ -1,0 +1,39 @@
+target = "str.find"
+stratum = "expose"
+reduced = true
+pilot = false
+
+# Python sessions, separated by blank lines. CPython supplies the answers.
+cases = '''
+"hello".find("l")
+
+"hello".find("z")
+
+"hello".find("")
+
+"hello".find("", 5)
+
+"hello".find("", 6)
+
+"hello".find("l", 3)
+
+"hello".find("l", 4)
+
+"hello".find("l", -2)
+
+"hello".find("lo", 0, 4)
+
+"hello".find("l", None, None)
+
+"hello".find("h", -100, 100)
+
+"hello".find("", 3, 1)
+
+"a\U0001f600b".find("b")
+
+"hello".find(1)
+
+"hello".find(b"l")
+
+"hello".find("l", "x")
+'''

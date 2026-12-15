@@ -1,0 +1,44 @@
+diff --git a/core/src/main/java/org/python/core/BuiltinsModule.java b/core/src/main/java/org/python/core/BuiltinsModule.java
+index c9bbada..fee2075 100644
+--- a/core/src/main/java/org/python/core/BuiltinsModule.java
++++ b/core/src/main/java/org/python/core/BuiltinsModule.java
+@@ -69,6 +69,39 @@ class BuiltinsModule extends JavaModule {
+     @DocString("Return the number of items in a container.")
+     static Object len(Object v) throws Throwable { return PySequence.size(v); }
+ 
++    // Compare CPython builtin_divmod in bltinmodule.c
++    @PythonStaticMethod
++    @DocString("Return the tuple (x//y, x%y).")
++    static Object divmod(Object x, Object y) throws Throwable {
++        boolean xi = PyLong.TYPE.check(x), yi = PyLong.TYPE.check(y);
++        if (xi && yi) {
++            java.math.BigInteger a = PyLong.asBigInteger(x), b = PyLong.asBigInteger(y);
++            if (b.signum() == 0) {
++                throw new ZeroDivisionError("integer division or modulo by zero");
++            }
++            java.math.BigInteger[] qr = a.divideAndRemainder(b);
++            if (qr[1].signum() != 0 && qr[1].signum() != b.signum()) {
++                qr[0] = qr[0].subtract(java.math.BigInteger.ONE);
++                qr[1] = qr[1].add(b);
++            }
++            return Py.tuple(qr[0], qr[1]);
++        } else if ((xi || PyFloat.TYPE.check(x)) && (yi || PyFloat.TYPE.check(y))) {
++            double a = PyFloat.asDouble(x), b = PyFloat.asDouble(y);
++            if (b == 0.0) { throw new ZeroDivisionError("float divmod()"); }
++            double r = a % b, q = (a - r) / b;
++            if (r == 0.0) {
++                r = Math.copySign(0.0, b);
++            } else if (b < 0 != r < 0) {
++                r += b;
++                q -= 1.0;
++            }
++            q = q == 0.0 ? Math.copySign(0.0, a / b) : Math.rint(q);
++            return Py.tuple(q, r);
++        }
++        throw new TypeError("unsupported operand type(s) for divmod(): '%s' and '%s'",
++                PyType.of(x).getName(), PyType.of(y).getName());
++    }
++
+     /**
+      * Implementation of {@code max()}.
+      *
