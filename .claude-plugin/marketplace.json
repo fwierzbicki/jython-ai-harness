@@ -1,0 +1,14 @@
+{
+  "name": "jython-ai-harness",
+  "description": "AI harness for developing Jython 3",
+  "owner": {
+    "name": "Jython Developers"
+  },
+  "plugins": [
+    {
+      "name": "jython",
+      "source": "./",
+      "description": "Guide, skills, guard hooks and CPython comparison tools for developing Jython 3 (the main branch)"
+    }
+  ]
+}

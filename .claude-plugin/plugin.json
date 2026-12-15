@@ -1,0 +1,10 @@
+{
+  "name": "jython",
+  "version": "0.1.0",
+  "description": "Guide, skills, guard hooks and CPython comparison tools for developing Jython 3 (the main branch)",
+  "author": {
+    "name": "Jython Developers"
+  },
+  "license": "MIT-0",
+  "repository": "https://github.com/fwierzbicki/jython-ai-harness"
+}
