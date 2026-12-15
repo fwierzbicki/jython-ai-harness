@@ -31,11 +31,12 @@ CLASSPATH = os.pathsep.join(
 PROMPTS = re.compile(r"^(?:(?:>>>|\.\.\.) ?)+")
 BANNER_LINES = 2  # "Jython 3 (prototype) ..." and "Ctrl-D to exit."
 INTERNAL = "internal error: "  # Repl prefix for InterpreterError etc.
+JVM_NOTICE = "Picked up "  # the JVM announcing JAVA_TOOL_OPTIONS
 
 
-def run(argv, source):
+def run(argv, source, timeout=None):
     return subprocess.run(argv, input=source, capture_output=True, text=True,
-                          encoding="utf-8")
+                          encoding="utf-8", timeout=timeout)
 
 
 def jython_stdout(raw):
@@ -58,9 +59,21 @@ def jython_exceptions(raw):
     found = []
     for line in raw.splitlines():
         line = line.removeprefix(INTERNAL)
-        if line and (not found or found[-1] != line):
+        if line and not line.startswith(JVM_NOTICE) and (not found or found[-1] != line):
             found.append(line)
     return found
+
+
+def compare(source, exe, timeout=None):
+    """Run source in both; return (what, CPython lines, Jython lines) for each
+    thing compared. Jython must be built, and exe be the target CPython."""
+    if not source.endswith("\n"):
+        source += "\n"
+    cpy = run([exe, "-i", "-q"], source, timeout)
+    jy = run(["java", "-cp", CLASSPATH, f"-Djython.cpython={exe}",
+              "org.python.util.Repl"], source, timeout)
+    return [("stdout", cpy.stdout.splitlines(), jython_stdout(jy.stdout)),
+            ("exceptions", cpython_exceptions(cpy.stderr), jython_exceptions(jy.stderr))]
 
 
 def main():
@@ -72,8 +85,6 @@ def main():
     args = ap.parse_args()
     checkout.require()
     source = args.source if args.source is not None else args.file.read_text("utf-8")
-    if not source.endswith("\n"):
-        source += "\n"
 
     exe, problem = cpython_target.resolve()
     if problem:
@@ -88,14 +99,8 @@ def main():
             print(b.stdout + b.stderr + "pydiff: build failed", file=sys.stderr)
             return 2
 
-    cpy = run([exe, "-i", "-q"], source)
-    jy = run(["java", "-cp", CLASSPATH, f"-Djython.cpython={exe}",
-              "org.python.util.Repl"], source)
-
-    results = [("stdout", cpy.stdout.splitlines(), jython_stdout(jy.stdout)),
-               ("exceptions", cpython_exceptions(cpy.stderr), jython_exceptions(jy.stderr))]
     same = True
-    for what, want, got in results:
+    for what, want, got in compare(source, exe):
         if want == got:
             print(f"pydiff: {what} match ({len(want)} lines)")
         else:

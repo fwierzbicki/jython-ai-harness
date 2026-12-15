@@ -1,0 +1,31 @@
+target = "int.bit_count"
+stratum = "write"
+reduced = false
+pilot = false
+
+# Python sessions, separated by blank lines. CPython supplies the answers.
+cases = '''
+(0).bit_count()
+
+(1).bit_count()
+
+(13).bit_count()
+
+(-13).bit_count()
+
+(255).bit_count()
+
+(2147483647).bit_count()
+
+(-2147483648).bit_count()
+
+(4294967296).bit_count()
+
+(1267650600228229401496703205375).bit_count()
+
+(-1267650600228229401496703205375).bit_count()
+
+True.bit_count()
+
+False.bit_count()
+'''

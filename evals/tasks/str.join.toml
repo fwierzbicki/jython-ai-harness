@@ -1,0 +1,35 @@
+target = "str.join"
+stratum = "expose"
+reduced = true
+pilot = false
+
+# Python sessions, separated by blank lines. CPython supplies the answers.
+cases = '''
+",".join(["a", "b", "c"])
+
+",".join([])
+
+",".join(["a"])
+
+"".join(("a", "b"))
+
+", ".join(("x", "", "y"))
+
+",".join("abc")
+
+"-".join("")
+
+"\U0001f600".join(["a", "b"]) == "a\U0001f600b"
+
+",".join(["a\U0001f600", "b"]) == "a\U0001f600,b"
+
+",".join([1])
+
+",".join(["a", 1.5])
+
+",".join(["a", "b", b"c"])
+
+",".join(3)
+
+",".join(1.5)
+'''

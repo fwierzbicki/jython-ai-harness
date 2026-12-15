@@ -1,0 +1,31 @@
+target = "float.is_integer"
+stratum = "expose"
+reduced = false
+pilot = false
+
+# Python sessions, separated by blank lines. CPython supplies the answers.
+cases = '''
+(1.0).is_integer()
+
+(1.5).is_integer()
+
+(0.0).is_integer()
+
+(-0.0).is_integer()
+
+(-3.0).is_integer()
+
+(-3.25).is_integer()
+
+(1e300).is_integer()
+
+(1e400).is_integer()
+
+(-1e400).is_integer()
+
+(1e400 - 1e400).is_integer()
+
+(5e-324).is_integer()
+
+(4503599627370495.5).is_integer()
+'''

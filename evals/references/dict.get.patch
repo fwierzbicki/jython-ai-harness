@@ -1,0 +1,41 @@
+diff --git a/core/src/main/java/org/python/core/Abstract.java b/core/src/main/java/org/python/core/Abstract.java
+index 71685c0..80fe761 100644
+--- a/core/src/main/java/org/python/core/Abstract.java
++++ b/core/src/main/java/org/python/core/Abstract.java
+@@ -128,7 +128,7 @@ public class Abstract {
+         try {
+             return (int)Operations.of(v).op_hash.invokeExact(v);
+         } catch (Slot.EmptyException e) {
+-            throw typeError("unhashable type: %s", v);
++            throw typeError("unhashable type: '%.200s'", v);
+         }
+     }
+ 
+diff --git a/core/src/main/java/org/python/core/PyDict.java b/core/src/main/java/org/python/core/PyDict.java
+index 49570ee..71f55cf 100644
+--- a/core/src/main/java/org/python/core/PyDict.java
++++ b/core/src/main/java/org/python/core/PyDict.java
+@@ -12,6 +12,9 @@ import java.util.Map;
+ import java.util.Set;
+ 
+ import org.python.base.InterpreterError;
++import org.python.core.Exposed.Default;
++import org.python.core.Exposed.PositionalCollector;
++import org.python.core.Exposed.PythonMethod;
+ 
+ /**
+  * The Python {@code dict} object. The Java API is provided directly
+@@ -269,6 +272,13 @@ public class PyDict extends AbstractMap<Object, Object> implements CraftedPyObje
+     // Compare CPython _PyDict_MergeEx in dictobject.c
+     void merge(Object o, MergeMode mode) { mergeObject(o, mode); }
+ 
++    // Compare CPython dict_get_impl in dictobject.c
++    @PythonMethod("get")
++    Object dict_get(Object key, @Default("None") Object dflt) {
++        Object v = map.get(toKey(key));
++        return v == null ? dflt : v;
++    }
++
+     // Non-Python API -------------------------------------------------
+ 
+     /**

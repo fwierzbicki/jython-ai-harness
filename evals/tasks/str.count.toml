@@ -1,0 +1,37 @@
+target = "str.count"
+stratum = "expose"
+reduced = true
+pilot = false
+
+# Python sessions, separated by blank lines. CPython supplies the answers.
+cases = '''
+"banana".count("a")
+
+"banana".count("an")
+
+"aaaa".count("aa")
+
+"abc".count("")
+
+"".count("")
+
+"abc".count("", 3)
+
+"abc".count("", 4)
+
+"abc".count("", 2, 1)
+
+"banana".count("a", 2)
+
+"banana".count("a", -3, -1)
+
+"banana".count("x")
+
+"a\U0001f600b\U0001f600".count("\U0001f600")
+
+"banana".count("a", None, 4)
+
+"banana".count(1)
+
+"banana".count("a", "b")
+'''

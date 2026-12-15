@@ -1,0 +1,37 @@
+target = "str.endswith"
+stratum = "expose"
+reduced = false
+pilot = false
+
+# Python sessions, separated by blank lines. CPython supplies the answers.
+cases = '''
+"hello".endswith("lo")
+
+"hello".endswith("la")
+
+"hello".endswith("")
+
+"hello".endswith("", 6)
+
+"hello".endswith("lo", 4)
+
+"hello".endswith("ll", 0, 4)
+
+"hello".endswith("hello", 1)
+
+"hello".endswith("ell", 1, -1)
+
+"hello".endswith(("x", "lo"))
+
+"hello".endswith(())
+
+"lo".endswith("hello")
+
+"a\U0001f600".endswith("\U0001f600")
+
+"hello".endswith(1)
+
+"hello".endswith(("x", 1))
+
+"hello".endswith(["lo"])
+'''

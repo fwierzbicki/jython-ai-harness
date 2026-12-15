@@ -1,0 +1,33 @@
+target = "str.rindex"
+stratum = "expose"
+reduced = false
+pilot = false
+
+# Python sessions, separated by blank lines. CPython supplies the answers.
+cases = '''
+"hello".rindex("l")
+
+"hello".rindex("z")
+
+"hello".rindex("")
+
+"hello".rindex("", 6)
+
+"hello".rindex("l", 0, 3)
+
+"hello".rindex("h", 1)
+
+"abab".rindex("ab")
+
+"abab".rindex("ab", 0, -1)
+
+"aaa".rindex("aa")
+
+"a\U0001f600b\U0001f600".rindex("\U0001f600")
+
+"hello".rindex("l", None, None)
+
+"hello".rindex(1)
+
+"hello".rindex("l", 1.5)
+'''

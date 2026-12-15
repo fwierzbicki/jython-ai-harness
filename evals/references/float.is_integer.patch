@@ -1,0 +1,23 @@
+diff --git a/core/src/main/java/org/python/core/PyFloat.java b/core/src/main/java/org/python/core/PyFloat.java
+index fd17c83..aa3b33f 100644
+--- a/core/src/main/java/org/python/core/PyFloat.java
++++ b/core/src/main/java/org/python/core/PyFloat.java
+@@ -9,6 +9,7 @@ import java.math.BigInteger;
+ import java.util.Map;
+ 
+ import org.python.base.InterpreterError;
++import org.python.core.Exposed.PythonMethod;
+ import org.python.core.PyObjectUtil.NoConversion;
+ import org.python.core.stringlib.FloatFormatter;
+ import org.python.core.stringlib.InternalFormat;
+@@ -462,8 +463,10 @@ public class PyFloat extends AbstractPyObject {
+     /*
+     @ExposedMethod(doc = BuiltinDocs.float_is_integer_doc)
+      */
++    @PythonMethod(primary = false)
+     final boolean is_integer() { return is_integer(value); }
+ 
++    @PythonMethod
+     static final boolean is_integer(Double self) { return is_integer(self.doubleValue()); }
+ 
+     static final boolean is_integer(double self) {

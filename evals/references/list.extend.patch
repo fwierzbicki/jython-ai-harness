@@ -1,0 +1,42 @@
+diff --git a/core/src/main/java/org/python/core/PyList.java b/core/src/main/java/org/python/core/PyList.java
+index ba883cb..f523207 100644
+--- a/core/src/main/java/org/python/core/PyList.java
++++ b/core/src/main/java/org/python/core/PyList.java
+@@ -17,6 +17,9 @@ import java.util.function.Function;
+ import java.util.function.Supplier;
+ 
+ import org.python.base.InterpreterError;
++import org.python.core.Exposed.Default;
++import org.python.core.Exposed.KeywordOnly;
++import org.python.core.Exposed.PythonMethod;
+ import org.python.core.PyObjectUtil.NoConversion;
+ import org.python.core.PySlice.Indices;
+ import org.python.core.PyType.Spec;
+@@ -479,6 +482,7 @@ public class PyList implements List<Object>, CraftedPyObject {
+      * @throws Throwable from attempting to get an iterator on {@code o}
+      */
+     // @ExposedMethod(doc = BuiltinDocs.list_extend_doc)
++    @PythonMethod("extend")
+     final synchronized void list_extend(Object o) throws Throwable {
+         list_extend(o, null);
+     }
+diff --git a/core/src/main/java/org/python/core/PySequence.java b/core/src/main/java/org/python/core/PySequence.java
+index 116ec3a..a9029d3 100644
+--- a/core/src/main/java/org/python/core/PySequence.java
++++ b/core/src/main/java/org/python/core/PySequence.java
+@@ -188,6 +188,15 @@ public class PySequence extends Abstract {
+ 
+         } else {
+             // Not one of the ready-made lists
++            if (PyUnicode.TYPE.check(o)) {
++                List<Object> chars = new java.util.ArrayList<>();
++                o.toString().codePoints().forEach(c -> chars.add(Character.toString(c)));
++                return chars;
++            } else if (!Abstract.iterableCheck(o)
++                    && !Slot.op_getitem.isDefinedFor(Operations.of(o))) {
++                if (exc != null) { throw exc.get(); }
++                throw Abstract.typeError("'%.200s' object is not iterable", o);
++            }
+             throw new MissingFeature("fastList() from  iterable or sequence");
+         }
+     }

@@ -1,0 +1,37 @@
+target = "dict.get"
+stratum = "write"
+reduced = false
+pilot = false
+
+# Python sessions, separated by blank lines. CPython supplies the answers.
+cases = '''
+{"a": 1}.get("a")
+
+{"a": 1}.get("b") is None
+
+{"a": 1}.get("b", 2)
+
+{"a": 1}.get("a", 2)
+
+{"a": None}.get("a", 2) is None
+
+{1: "x"}.get(True)
+
+{(1, 2): "t"}.get((1, 2))
+
+{}.get("a", "z")
+
+d = {}
+d.get("a", 1)
+d == {}
+
+{"a": 1}.get([])
+
+{"a": [1]}.get("a") == [1]
+
+{"a\U0001f600": 3}.get("a\U0001f600")
+
+{"a": 1}.get("a", []) == 1
+
+{"a": 1}.get(([],))
+'''

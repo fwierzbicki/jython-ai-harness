@@ -1,0 +1,39 @@
+target = "str.partition"
+stratum = "expose"
+reduced = true
+pilot = true
+
+# Python sessions, separated by blank lines. CPython supplies the answers.
+cases = '''
+"a-b-c".partition("-") == ("a", "-", "b-c")
+
+"abc".partition("-") == ("abc", "", "")
+
+"".partition("x") == ("", "", "")
+
+"abc".partition("abc") == ("", "abc", "")
+
+"aab".partition("ab") == ("a", "ab", "")
+
+"abab".partition("ab") == ("", "ab", "ab")
+
+"-a".partition("-") == ("", "-", "a")
+
+"a::b::c".partition("::") == ("a", "::", "b::c")
+
+"x\U0001f600y".partition("\U0001f600") == ("x", "\U0001f600", "y")
+
+"aaab".partition("aab") == ("a", "aab", "")
+
+t = "k=v".partition("=")
+t[0]
+t[1]
+t[2]
+len(t)
+
+"abc".partition("")
+
+"abc".partition(1)
+
+"abc".partition(b"b")
+'''

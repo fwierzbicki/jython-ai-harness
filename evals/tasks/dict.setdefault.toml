@@ -1,0 +1,53 @@
+target = "dict.setdefault"
+stratum = "write"
+reduced = true
+pilot = false
+
+# Python sessions, separated by blank lines. CPython supplies the answers.
+cases = '''
+d = {}
+d.setdefault("a", 1)
+d["a"]
+
+d = {"a": 1}
+d.setdefault("a", 2)
+d["a"]
+
+d = {}
+d.setdefault("a") is None
+d == {"a": None}
+
+d = {"a": None}
+d.setdefault("a", 5) is None
+d["a"] is None
+
+d = {1: "x"}
+d.setdefault(True, "y")
+d == {1: "x"}
+
+d = {}
+d.setdefault((1, 2), 3)
+d[(1, 2)]
+
+d = {}
+x = d.setdefault("k", [])
+x is d["k"]
+
+d = {"a": 1}
+d.setdefault("b", 2)
+d["a"]
+d["b"]
+
+{}.setdefault([], 1)
+
+d = {}
+d.setdefault("a", 1)
+d.setdefault("a", 2)
+d == {"a": 1}
+
+d = {}
+d.setdefault("k", []) == []
+d["k"] is d.setdefault("k")
+
+{}.setdefault(([],), 1)
+'''

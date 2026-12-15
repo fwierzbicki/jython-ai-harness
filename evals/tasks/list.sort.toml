@@ -1,0 +1,63 @@
+target = "list.sort"
+stratum = "write"
+reduced = true
+pilot = false
+
+# Python sessions, separated by blank lines. CPython supplies the answers.
+cases = '''
+x = [3, 1, 2]
+x.sort()
+x == [1, 2, 3]
+
+x = [3, 1, 2]
+x.sort(reverse=True)
+x == [3, 2, 1]
+
+x = ["ccc", "a", "bb"]
+x.sort(key=len)
+x == ["a", "bb", "ccc"]
+
+x = ["bb", "aa", "c", "d"]
+x.sort(key=len)
+x == ["c", "d", "bb", "aa"]
+
+x = ["bb", "aa", "c", "d"]
+x.sort(key=len, reverse=True)
+x == ["bb", "aa", "c", "d"]
+
+x = []
+x.sort()
+x == []
+
+x = [2, 1.5, True]
+x.sort()
+x == [True, 1.5, 2]
+
+x = [(2, 1), (1, 9), (1, 2)]
+x.sort()
+x == [(1, 2), (1, 9), (2, 1)]
+
+x = [-3, 2, -1]
+x.sort(key=abs)
+x == [-1, 2, -3]
+
+x = [2, 1]
+x.sort(key=None)
+x == [1, 2]
+
+x = [1, 2, 3]
+x.sort(reverse=1)
+x == [3, 2, 1]
+
+[2, 1].sort() is None
+
+[1, "a"].sort()
+
+["a", 1].sort()
+
+[{}, {}].sort()
+
+[1, 2].sort(key=len)
+
+[1, 2].sort(key=1)
+'''

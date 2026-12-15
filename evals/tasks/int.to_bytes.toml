@@ -1,0 +1,75 @@
+target = "int.to_bytes"
+stratum = "write"
+reduced = true
+pilot = false
+
+# Python sessions, separated by blank lines. CPython supplies the answers.
+cases = '''
+x = (1024).to_bytes(2, "big")
+x[0]
+x[1]
+len(x)
+
+x = (1024).to_bytes(2, "little")
+x[0]
+x[1]
+len(x)
+
+x = (1024).to_bytes(4, "big")
+x[0]
+x[1]
+x[2]
+x[3]
+len(x)
+
+x = (255).to_bytes()
+x[0]
+len(x)
+
+x = (0).to_bytes(0, "big")
+len(x)
+
+x = (0).to_bytes(2, "big")
+x[0]
+x[1]
+len(x)
+
+x = (-1).to_bytes(2, "big", signed=True)
+x[0]
+x[1]
+len(x)
+
+x = (-129).to_bytes(2, "little", signed=True)
+x[0]
+x[1]
+len(x)
+
+x = (127).to_bytes(1, "big", signed=True)
+x[0]
+len(x)
+
+x = (5).to_bytes(length=2, byteorder="little")
+x[0]
+x[1]
+len(x)
+
+x = True.to_bytes(1, "big")
+x[0]
+len(x)
+
+x = (1267650600228229401496703205375).to_bytes(13, "big")
+x[0]
+x[1]
+x[12]
+len(x)
+
+(256).to_bytes(1, "big")
+
+(128).to_bytes(1, "big", signed=True)
+
+(-1).to_bytes(1, "big")
+
+(1).to_bytes(-1, "big")
+
+(1).to_bytes(1, "middle")
+'''
