@@ -3,11 +3,18 @@
 """Run the before/after experiment. Every run uses your plan's limits or credit.
 
 Usage: uv run python -m evals.run --billing {plan,api} SIZE [--max-runs N]
+       uv run python -m evals.run --billing {plan,api} --tasks TARGET ... --name NAME
+           [--arm {baseline,agent}]
 
 SIZE is --pilot (3 tasks of its own, 1 repeat), --reduced (12 tasks, 2 repeats) or --full
 (24 tasks, 3 repeats). Each repeat of a task runs both arms: "baseline", one
 session with the plugin, and "agent". Run the same command again to carry on
 after a usage limit, --max-runs or Ctrl-C.
+
+--tasks runs the targets named, once, to find something out before measuring,
+such as whether a task is too easy; --arm then runs only one arm. Neither is
+available with a SIZE, so that a measurement always has both arms of all its
+tasks. Don't count these runs towards one.
 
 The first run freezes the experiment's configuration, so that a change to the
 agent or the tasks cannot be mixed into it unnoticed. It also pins the Jython
@@ -74,6 +81,18 @@ def pinned(out, jython, rev):
                          cwd=jython).strip()
 
 
+def choose(size, named=None):
+    """The tasks to run, {target: task}, and how many times."""
+    every = {t.target: t for t in tasks.load()}
+    if not named:
+        chosen, reps = SIZES[size]
+        return {name: t for name, t in every.items() if chosen(t)}, reps
+    unknown = sorted(set(named) - set(every))
+    if unknown:
+        raise ValueError(f"no task for {', '.join(unknown)}; there are: {', '.join(every)}")
+    return {name: every[name] for name in sorted(set(named))}, 1
+
+
 def cases_before(out, selected, jython, base):
     """{target: its cases that fail untouched}, worked out once for an experiment."""
     file = out / "untouched.json"
@@ -84,7 +103,7 @@ def cases_before(out, selected, jython, base):
     return json.loads(file.read_text(encoding="utf-8"))
 
 
-def schedule(names, reps):
+def schedule(names, reps, wanted=compare.ARMS):
     """All runs, with tasks shuffled and the arm that goes first alternating."""
     rng = random.Random(0)
     runs = []
@@ -93,7 +112,7 @@ def schedule(names, reps):
         rng.shuffle(order)
         for i, task in enumerate(order):
             arms = compare.ARMS if (i + rep) % 2 == 0 else compare.ARMS[::-1]
-            runs += [(task, arm, rep) for arm in arms]
+            runs += [(task, arm, rep) for arm in arms if arm in wanted]
     return runs
 
 
@@ -163,8 +182,11 @@ def tokens(budget):
     return total
 
 
-def usage_summary(rows):
-    """What runs cost, deliberately without which arm did better."""
+def usage_summary(rows, forecast=True):
+    """What runs cost, deliberately without which arm did better.
+
+    forecast adds what a measurement would cost: not for runs of chosen tasks.
+    """
     known = [r for r in rows if r["cost_usd"] is not None]
     if not known:
         return "No usage to report yet."
@@ -172,7 +194,7 @@ def usage_summary(rows):
     cost, minutes = (sum(r["cost_usd"] for r in known) / n, sum(r["seconds"] for r in known) / n / 60)
     lines = [f"Per run, over {n}: ${cost:.2f} API-equivalent (an estimate, not a bill), "
              f"{sum(r['tokens'] for r in known) / n / 1e6:.2f}M tokens, {minutes:.0f} minutes."]
-    for size, runs in (("--reduced", 48), ("--full", 144)):
+    for size, runs in (("--reduced", 48), ("--full", 144)) if forecast else ():
         lines.append(f"{size}: {runs} runs, about ${runs * cost:.0f} and {runs * minutes / 60:.0f} hours.")
     return "\n".join(lines)
 
@@ -180,7 +202,7 @@ def usage_summary(rows):
 def dry_run(config, jython):
     """Show each arm's isolation and options; check that nothing has leaked in."""
     ok = True
-    for arm in compare.ARMS:
+    for arm in config["arms"]:
         ws = workspace.create(f"dry-{arm}-{uuid.uuid4().hex[:8]}", jython, rev=config["base"])
         try:
             cpython = ws.tool("cpython_target.py").stdout.strip()
@@ -210,6 +232,8 @@ def main():
     size = ap.add_mutually_exclusive_group(required=True)
     for name in SIZES:
         size.add_argument(f"--{name}", action="store_const", const=name, dest="size")
+    size.add_argument("--tasks", nargs="+", metavar="TARGET", help="run these once; needs --name")
+    ap.add_argument("--arm", choices=compare.ARMS, help="with --tasks, run only this arm")
     ap.add_argument("--billing", choices=("plan", "api"), required=True)
     ap.add_argument("--max-usd", type=float, help="required with --billing api")
     ap.add_argument("--max-runs", type=int, help="stop after this many runs")
@@ -223,13 +247,21 @@ def main():
         ap.error("--billing api requires --max-usd")
     if args.billing == "plan" and args.max_usd is not None:
         ap.error("--max-usd is for --billing api; use --max-runs to limit plan usage")
+    if args.arm and not args.tasks:
+        ap.error("--arm is for --tasks: a measurement needs both arms")
+    if args.tasks and (not args.name or args.name in SIZES):
+        ap.error("--tasks requires a --name of its own")
 
-    chosen, reps = SIZES[args.size]
-    selected = {t.target: t for t in tasks.load() if chosen(t)}
+    try:
+        selected, reps = choose(args.size, args.tasks)
+    except ValueError as e:
+        ap.error(str(e))
+    arms = [args.arm] if args.arm else list(compare.ARMS)
     out = RESULTS / (args.name or args.size)
     try:
         base = pinned(out, args.jython, args.base)
-        config = {"name": out.name, "tasks": sorted(selected), "reps": reps, "base": base,
+        config = {"name": out.name, "tasks": sorted(selected), "reps": reps, "arms": arms,
+                  "chosen": bool(args.tasks), "base": base,
                   "model": session.MODEL, "effort": session.EFFORT, "turns": TURNS,
                   "seconds": SECONDS, "billing": args.billing, "harness": fingerprint()}
         if args.dry_run:
@@ -244,7 +276,7 @@ def main():
     except (session.SetupError, workspace.WorkspaceError) as e:
         print(e, file=sys.stderr)
         return 2
-    return loop(schedule(selected, reps), selected, config, out, args)
+    return loop(schedule(selected, reps, arms), selected, config, out, args)
 
 
 def charge(usd):
@@ -298,7 +330,7 @@ def loop(runs, selected, config, out, args, execute=execute):
     if len(rows) < len(runs):
         print(f"{len(runs) - len(rows)} runs failed outside the model. Run again to retry them.")
         return EXIT_PAUSED
-    print(usage_summary(rows))
+    print(usage_summary(rows, forecast=not config.get("chosen")))
     if config["name"] != "pilot":
         print(f"Finished. Now: uv run python -m evals.compare {out}")
     return 0

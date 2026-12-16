@@ -247,6 +247,7 @@ class PortTest(Temp):
 
     def test_both_arms_task_fits_either_kind(self):
         self.assertIn("may be missing, or exist", port.TASK)
+        self.assertIn("Change code that other methods share", port.TASK)
         names = self.port([self.DONE], [[]]) and self.calls[0][1]
         self.assertIn("only these exist\n  (and `str.partition`, when finished): len, str.find.",
                       names)

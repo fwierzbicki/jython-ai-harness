@@ -153,6 +153,15 @@ class HarnessTest(unittest.TestCase):
             (folder / sha / name).write_text("")
         self.assertEqual(f"{[str(folder / 'b2/lib-1.2.jar')]}", self.pydiff(show).stdout.strip())
 
+    def test_pydiff_finds_the_end_of_the_banner(self):
+        self.checkout()
+        banner = "Jython 3 (prototype) using x\\nCtrl-D to exit.\\n"
+        for before in ("", "OpenJDK 64-Bit Server VM warning: x\\n", "a\\nb\\n"):
+            for output, want in ((">>> 1\\n>>> \\n", "['1']"),
+                                 (">>> Ctrl-D to exit.\\n>>> \\n", "['Ctrl-D to exit.']")):
+                out = self.pydiff(f'print(pydiff.jython_stdout("{before}{banner}{output}"))')
+                self.assertEqual(want, out.stdout.strip(), out.stderr)
+
     def test_pydiff_ignores_start_up_notices(self):
         self.checkout()
         out = self.pydiff('print(pydiff.jython_exceptions("Picked up JAVA_TOOL_OPTIONS: -Dx\\n'

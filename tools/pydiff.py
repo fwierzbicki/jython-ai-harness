@@ -28,7 +28,7 @@ ROOT = checkout.ROOT
 CORE = ROOT / "core" / "build"
 DEPENDENCY = re.compile(r"^\s*implementation\s+['\"]([^:'\"]+):([^:'\"]+):([^:'\"]+)['\"]", re.M)
 PROMPTS = re.compile(r"^(?:(?:>>>|\.\.\.) ?)+")
-BANNER_LINES = 2  # "Jython 3 (prototype) ..." and "Ctrl-D to exit."
+BANNER_END = "Ctrl-D to exit."  # the last line before the first prompt
 INTERNAL = "internal error: "  # Repl prefix for InterpreterError etc.
 # The JVM announcing JAVA_TOOL_OPTIONS, and SLF4J that nothing will be logged
 NOTICES = ("Picked up ", "SLF4J(")
@@ -58,7 +58,10 @@ def run(argv, source, timeout=None):
 
 
 def jython_stdout(raw):
-    lines = raw.splitlines()[BANNER_LINES:]
+    lines = raw.splitlines()
+    # Not a fixed number of lines: the JVM may print a warning before the banner
+    if BANNER_END in lines:
+        lines = lines[lines.index(BANNER_END) + 1:]
     lines = [PROMPTS.sub("", line) for line in lines]
     if lines and lines[-1] == "":
         lines.pop()  # newline printed at end of input

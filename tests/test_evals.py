@@ -111,6 +111,32 @@ class RunTest(unittest.TestCase):
         for first, second in zip(runs[::2], runs[1::2]):
             self.assertEqual((first[0], first[2]), (second[0], second[2]))
 
+    def test_chosen_tasks(self):
+        selected, reps = run.choose(None, ["list.sort", "str.casefold", "list.sort"])
+        self.assertEqual((["list.sort", "str.casefold"], 1), (list(selected), reps))
+        self.assertEqual((12, 2), (len(run.choose("reduced")[0]), run.choose("reduced")[1]))
+        with self.assertRaisesRegex(ValueError, "no task for list.sorted"):
+            run.choose(None, ["list.sorted"])
+        runs = run.schedule(selected, 1, ["baseline"])
+        self.assertEqual([("list.sort", "baseline", 0), ("str.casefold", "baseline", 0)],
+                         sorted(runs))
+
+    def test_only_chosen_tasks_can_have_one_arm(self):
+        for argv, why in ((["--reduced", "--arm", "agent"], "needs both arms"),
+                          (["--tasks", "list.sort"], "requires a --name"),
+                          (["--tasks", "list.sort", "--name", "full"], "requires a --name"),
+                          (["--tasks", "x", "--name", "y"], "no task for x"),
+                          (["--pilot", "--tasks", "list.sort"], "not allowed with")):
+            err = io.StringIO()
+            with unittest.mock.patch("sys.argv", ["run", "--billing", "plan", *argv]), \
+                    contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
+                run.main()
+            self.assertIn(why, err.getvalue())
+
+    def test_chosen_tasks_forecast_nothing(self):
+        self.assertIn("--full", run.usage_summary([row("a", "agent")]))
+        self.assertNotIn("--full", run.usage_summary([row("a", "agent")], forecast=False))
+
     def test_resumes_after_a_usage_limit(self):
         seen = []
 
@@ -240,6 +266,14 @@ class CompareTest(unittest.TestCase):
         rows += [row("t0", "agent", 2, solved=False, early=True), row("t0", "baseline", 2)]
         self.assertIn("stopped early in 1 runs, finding nothing to do; 1 of those were not solved",
                       compare.report(rows, self.CONFIG))
+
+    def test_one_arm_is_listed_not_compared(self):
+        text = compare.report([row("a", "baseline"), row("b", "baseline", solved=False)],
+                              {**self.CONFIG, "arms": ["baseline"]})
+        self.assertIn("# Port agent: baseline only", text)
+        self.assertIn("2 tasks, 2 runs", text)
+        self.assertIn("| `b` | no |", text)
+        self.assertNotIn("difference", text.lower())
 
     def test_task_with_one_arm_is_left_out(self):
         table = compare.by_task([row("a", "agent")], lambda r: 1.0)

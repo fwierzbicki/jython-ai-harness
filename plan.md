@@ -15,9 +15,9 @@ wins and the agent should not be adopted.
 | Part | State |
 |---|---|
 | Plugin (`guide.md`, `hooks/`, `skills/`, `tools/`) | **Done** for the new `main`; not yet tried in a real porting session |
-| Agent (`agent/`) | **Step 1 done** for the new `main` with `--billing plan`; not yet tried with a real Claude session. `--billing api` is broken (see step 3) |
-| Evals (`evals/`) | **Step 2 done** for `main` at `5d5b0d2fb`: pass `--base 5d5b0d2fb`. Not yet run with Claude |
-| Pilot | Finished on the old `main`: 6 runs, about $3.23 API-equivalent, 7 minutes and 20% of a Pro five-hour session each. It showed that sign-in, sandbox, caps and resume work; its results don't carry over |
+| Agent (`agent/`) | **Step 1 done** for the new `main` with `--billing plan`, and piloted. `--billing api` is broken (see step 3) |
+| Evals (`evals/`) | **Step 2 done** for `main` at `5d5b0d2fb`: pass `--base 5d5b0d2fb`. Piloted |
+| Pilot | **Step 3 done** for the new `main`; next is step 3b. An earlier one ran on the old `main`: 6 runs, about $3.23 API-equivalent, 7 minutes and 20% of a Pro five-hour session each. It showed that sign-in, sandbox, caps and resume work; its results don't carry over |
 
 What changed underneath us:
 
@@ -150,15 +150,41 @@ from commands) also removes `GRADLE_USER_HOME`, so no build works, and leaves
   arm is ahead. Fix any problem before step 4: changing the harness during an
   experiment stops it from resuming.
 
+**Done 2026-12-15** (`evals/results/pilot-2`): both arms solved all 3 targets, at
+about $4.31 (API-equivalent) and 11 minutes a run. No command was refused, and
+all 28 dismissed probes were rightly dismissed. Fixed afterwards:
+
+- a line of Jython's banner once leaked into a probe's output, which in the
+  grader would fail a good port (`tools/pydiff.py`);
+- probes gathered bools in tuples, which Jython prints wrongly
+  (`agent/probes.py`);
+- both arms rewrote much shared code, 22 or 23 source files for `dict.pop`. The
+  task they share now says what to leave alone (`agent/port.py`);
+- `evals.run --tasks ... --arm ...` runs chosen targets in one arm.
+
+### Step 3b: Are the targets too easy?
+
+You start this. Plugin-only has solved all 6 targets tried in the two pilots. If
+it solves nearly everything, the agent cannot show a higher solve rate. Run it
+once on the 4 that look hardest, about $16 (API-equivalent) and 40 minutes:
+
+    uv run python -m evals.run --tasks str.casefold int.to_bytes list.sort \
+        builtins.divmod --arm baseline --name hard-1 --billing plan \
+        --jython ~/src/jython --base 5d5b0d2fb
+
+If it fails some, go on to step 4. If it solves them all, write harder targets or
+compare cost instead. Either way, keep these 4 in the measurement as they are:
+dropping or changing them because of this result would bias it.
+
 ## Step 4: Measure
 
 You start this. Choose the size from the pilot's cost, before looking at
-results. Going by the last pilot:
+results. Costs go by `pilot-2`, about a third more than the earlier pilot:
 
 | | Runs | API-equivalent | Pro sessions | Max (5x) sessions |
 |---|---|---|---|---|
-| `--reduced` | 48 | about $155 | about 10 | about 2 |
-| `--full` | 144 | about $465 | about 29 | about 6 |
+| `--reduced` | 48 | about $207 | about 13 | about 3 |
+| `--full` | 144 | about $620 | about 39 | about 8 |
 
 Recommendation: `--reduced`. With 12 tasks it detects only a fairly large
 difference, but a small one would not justify the agent's extra steps.

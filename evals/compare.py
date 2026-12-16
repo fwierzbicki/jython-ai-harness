@@ -80,15 +80,31 @@ def table(rows):
     return "\n".join(lines)
 
 
+def one_arm(rows):
+    """A table of runs when only one arm was run, so nothing can be compared."""
+    lines = ["| Task | Solved | Cases | Broken | Says it is done | Cost, API-equivalent $ "
+             "| Minutes |", "|---|---|---|---|---|---|---|"]
+    for r in sorted(rows, key=lambda r: (r["task"], r["rep"])):
+        cost = "-" if r["cost_usd"] is None else f"{r['cost_usd']:.2f}"
+        lines.append(f"| `{r['task']}` | {'yes' if r['solved'] else 'no'} | "
+                     f"{r['passed']}/{r['cases']} | {r['broken']} | "
+                     f"{'yes' if r['claimed'] else 'no'} | {cost} | {r['seconds'] / 60:.0f} |")
+    return "\n".join(lines)
+
+
 def report(rows, config, errors=0, partial=False):
     tasks = by_task(rows, lambda r: 1.0)
     out = [f"# Port agent: before and after ({config['name']})", ""]
     if partial:
         out += ["> Unfinished experiment. Do not draw conclusions or decide when to stop "
                 "from these numbers.", ""]
-    out += [f"{len(tasks)} tasks, {len(rows)} runs, {config['model']} at {config['effort']} "
-            f"effort, Jython {config['base'][:9]}. {errors} attempts failed for reasons "
-            "outside the model and are not counted.", ""]
+    out += [f"{len({r['task'] for r in rows})} tasks, {len(rows)} runs, {config['model']} at "
+            f"{config['effort']} effort, Jython {config['base'][:9]}. {errors} attempts failed "
+            "for reasons outside the model and are not counted.", ""]
+    if len(config.get("arms", ARMS)) == 1:
+        return "\n".join([f"# Port agent: {config['arms'][0]} only ({config['name']})", "",
+                          *out[2:], one_arm(rows), "",
+                          "Only one arm was run, so this compares nothing."])
     if not tasks:
         return "\n".join(out + ["No task has results for both arms."])
     _, low, high = difference(by_task(rows, METRICS[0][1]))
@@ -121,7 +137,7 @@ def main():
     args = ap.parse_args()
     config = json.loads((args.results / "config.json").read_text(encoding="utf-8"))
     rows = load(args.results)
-    missing = len(config["tasks"]) * config["reps"] * len(ARMS) - len(rows)
+    missing = len(config["tasks"]) * config["reps"] * len(config.get("arms", ARMS)) - len(rows)
     if missing and not args.partial:
         print(f"{missing} runs are still to do; finish them, or pass --partial.", file=sys.stderr)
         return 2

@@ -124,8 +124,8 @@ It needs [uv](https://docs.astral.sh/uv/) and, on Linux, `bubblewrap` and
 
 `evals/` compares the agent (after) with one Claude session that has only the
 plugin (before), on 24 targets with hidden cases answered by CPython: 12 that
-exist but are partly wrong, and 12 that are missing. It has not been run yet:
-until it has, there is no evidence that the agent is better.
+exist but are partly wrong, and 12 that are missing. Only the pilot has been run,
+and both arms solved all of it: there is no evidence yet that the agent is better.
 
     uv run python -m evals.run --pilot --billing plan --dry-run   # no usage
     uv run python -m evals.run --pilot --billing plan             # 6 runs
@@ -139,6 +139,12 @@ or `HEAD`), so you can update the checkout meanwhile. The pilot uses 3 targets o
 its own and shows what a run costs; choose between `--reduced` and `--full` (144
 runs) from that, before looking at which arm is ahead. Both arms get the same
 model, effort, tools, sandbox, turns and time.
+
+To find something out before measuring, such as whether a target is too easy, run
+chosen targets once, in one arm if you like. These runs don't count towards a
+measurement:
+
+    uv run python -m evals.run --tasks list.sort --arm baseline --name check --billing plan
 
 A port is *solved* when every hidden case matches, the unit tests pass in a
 fresh checkout, `bar_guard.py` finds nothing and only `core/src/` and

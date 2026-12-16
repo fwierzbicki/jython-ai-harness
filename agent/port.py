@@ -45,11 +45,21 @@ used at the Jython REPL, including the types and messages of the exceptions it
 raises. It may be missing, or exist and be incomplete or wrong. Add JUnit tests
 for it.
 
+Keep the change small enough to review. Change code that other methods share
+(argument checking, hashing, comparison, the interpreter) only where a
+call of `{target}` itself would otherwise give a wrong result or exception, and
+then change as little as possible. Even so, leave these faults of shared code
+alone: the wording of errors for a wrong number of arguments or an unknown
+keyword, how values print, docstrings and other attributes of methods, and
+limits on recursion. List in your reply any you leave. This takes precedence
+over more general advice on porting.
+
 The CPython 3.11 sources are in ../cpython. Gradle works offline here. The test
 "A race takes place" in StaticTYPETest fails at random whatever the code does:
-if it alone fails, run the tests again. Leave the finished work uncommitted in the working tree. Nobody is available to answer
-questions. When you stop, make the last line of your reply either
-`PORT COMPLETE` or `PORT INCOMPLETE: ` and the reason."""
+if it alone fails, run the tests again. Leave the finished work uncommitted in
+the working tree. Nobody is available to answer questions. When you stop, make
+the last line of your reply either `PORT COMPLETE` or `PORT INCOMPLETE: ` and the
+reason."""
 
 HINTS = """
 
@@ -93,9 +103,9 @@ item in the code under test; never weaken a test to make it pass.
 
 Turn each genuine difference from CPython into a JUnit test as well. If a
 numbered probe fails only because of a part of Jython unrelated to `{target}`,
-leave that part alone and say so on a line of its own: `UNRELATED <number>:
-<reason>`. A person will review those. End as before with `PORT COMPLETE` or
-`PORT INCOMPLETE: ` and the reason."""
+or a fault of shared code that you were told to leave, leave that part alone and
+say so on a line of its own: `UNRELATED <number>: <reason>`. A person will review
+those. End as before with `PORT COMPLETE` or `PORT INCOMPLETE: ` and the reason."""
 
 
 @dataclass
