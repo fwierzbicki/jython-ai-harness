@@ -15,7 +15,8 @@ from .workspace import WorkspaceError
 
 CONFORM = Path(__file__).resolve().parent / "conform.py"
 ALLOWED = ("core/src/", "build-tools/")
-TESTS = "core/src/test/"
+TESTS = ("core/src/test/", "core/src/kernelTest/")
+SUITES = ("kernelTest", "test")  # :core:test runs both, in this order
 BUILD_TIMEOUT = 15 * 60
 TAIL = 4000  # characters of build output worth showing
 
@@ -25,6 +26,7 @@ class Failure:
     kind: str  # "scope", "tests-missing", "build", "tests", "bar" or "probe"
     detail: str
     source: str | None = None  # the snippet, for a probe
+    missing: str | None = None  # for a probe: a name it uses that Jython lacks
 
 
 def scope(ws):
@@ -38,7 +40,7 @@ def scope(ws):
 def has_tests(ws):
     if any(path.startswith(TESTS) for path in ws.changed()):
         return []
-    return [Failure("tests-missing", f"No test under {TESTS} was added or changed.")]
+    return [Failure("tests-missing", f"No test under {' or '.join(TESTS)} was added or changed.")]
 
 
 def bar(ws):
@@ -64,14 +66,24 @@ def build(ws):
 
 def junit(ws):
     """Run the unit tests; one Failure per failing test."""
+    results = ws.jython / "core/build/test-results"
+
+    def reports():
+        return {path: path.stat().st_mtime_ns
+                for suite in SUITES for path in sorted((results / suite).glob("*.xml"))}
+
+    # A failing kernelTest stops test from running, leaving an earlier build's reports
+    before = reports()
     out = gradle(ws, ":core:test")
     if out.returncode == 0:
         return []
     failures = []
-    for report in sorted((ws.jython / "core/build/test-results/test").glob("*.xml")):
+    for report, written in reports().items():
+        if before.get(report) == written:
+            continue
         for case in ET.parse(report).getroot().iter("testcase"):
             for bad in [*case.findall("failure"), *case.findall("error")]:
-                name = f"{case.get('classname')}: {case.get('name')}"
+                name = f"{report.parent.name}: {case.get('classname')}: {case.get('name')}"
                 failures.append(Failure("tests", f"{name}\n{(bad.get('message') or '')[:500]}"))
     return failures or [Failure("tests", (out.stdout + out.stderr)[-TAIL:])]
 
@@ -86,6 +98,44 @@ def conform(ws, sources):
     return json.loads(out.stdout)
 
 
+def lacking(ws, names):
+    """Those of names, such as "ord" and "str.find", that Jython does not have."""
+    if not names:
+        return set()
+    [found] = conform(ws, ["\n".join(f"x = {name}" for name in names)])
+    missing = {m for line in found["got"].get("exceptions", ()) if (m := missing_name(line))}
+    if "timeout" in found["got"] or not missing <= set(names):
+        raise WorkspaceError(f"could not list Jython's names: {found['got']}")
+    return missing
+
+
+ABSENT = re.compile(r"NameError: name '(\w+)' is not defined"
+                    r"|AttributeError: (?:type object '(\w+)'|'(\w+)' object)"
+                    r" has no attribute '(\w+)'")
+
+
+def missing_name(line):
+    """The name an exception says does not exist, as "ord" or "str.find"."""
+    m = ABSENT.match(line)
+    return m and (m[1] or f"{m[2] or m[3]}.{m[4]}")
+
+
+def blame(target, result):
+    """A name, other than the target, that stops Jython running a snippet.
+
+    Only one the snippet itself uses: otherwise the port's own code looked for
+    it. bool has what int has, so bool.bit_count is the target int.bit_count.
+    """
+    for line in result["got"].get("exceptions", ()):
+        name = missing_name(line)
+        if not name or line in result["want"].get("exceptions", ()):
+            continue
+        same = re.sub(r"^bool\.", "int.", name) if target.startswith("int.") else name
+        if same != target.removeprefix("builtins.") and mentions(name, result["source"]):
+            return name
+    return None
+
+
 def describe(result):
     lines = []
     for side in ("want", "got"):
@@ -95,18 +145,18 @@ def describe(result):
     return "\n".join(lines)
 
 
-def probes(ws, sources):
-    return [Failure("probe", describe(r), r["source"])
+def probes(ws, target, sources):
+    return [Failure("probe", describe(r), r["source"], blame(target, r))
             for r in conform(ws, sources) if not r["match"]]
 
 
-def check(ws, sources=()):
+def check(ws, target, sources=()):
     """Everything, cheapest first; probes only run against a build that works."""
     failures = scope(ws) + has_tests(ws) + bar(ws)
     broken = build(ws)
     if broken:
         return failures + broken
-    return failures + junit(ws) + probes(ws, sources)
+    return failures + junit(ws) + probes(ws, target, sources)
 
 
 def mentions(target, source):

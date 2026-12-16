@@ -10,7 +10,7 @@ Claude Code. It adds nothing to the Jython repository.
 | `skills/` | Porting from CPython, implementing an opcode, adding a Python example test |
 | `hooks/` | Guard generated and reference files, the CPython version, and the testing bar |
 | `tools/` | `pydiff.py` (compare Jython with CPython), `cpython_target.py`, `bar_guard.py` |
-| `agent/`, `evals/` | An agent that ports a method unsupervised, and the evals that measure it |
+| `agent/`, `evals/` | An agent that ports or finishes a method unsupervised, and the evals that measure it |
 
 It acts only in a checkout that has `core/core.gradle` and whose
 `unit-tests.yml` names Python 3.11. Anywhere else, Jython 2 (`master`)
@@ -60,18 +60,21 @@ To run the usual commands without a prompt, merge this into the checkout's
 
 ## The port agent
 
-`agent/` ports one method of a built-in type, or one builtin function, without
-supervision. It is built on the Claude Agent SDK and is not part of the plugin.
+`agent/` brings one method of a built-in type, or one builtin function, into line
+with CPython without supervision, whether it is missing or partly wrong. It is
+built on the Claude Agent SDK and is not part of the plugin.
 
     uv run python -m agent.port str.partition --billing plan --jython ~/src/jython
 
-1. Code checks that the target is missing and finds the C to port.
-2. A Claude session ports it, following the `port-from-cpython` skill, in an
-   isolated copy of the checkout.
-3. A second session, which cannot see the port, writes probes from the C.
+1. Code checks whether the target exists and finds the C to port.
+2. A Claude session writes probes from the C. If the target exists and at least
+   10 usable probes all match CPython, the agent stops and lists them: there is
+   nothing to do, if you agree that they are enough.
+3. A second session, which is not shown the probes, ports or finishes the target
+   in an isolated copy of the checkout, following the `port-from-cpython` skill.
 4. Code runs the unit tests, `bar_guard.py` and every probe on CPython and
    Jython. Claude's opinion of its own work decides nothing.
-5. Failures go back to the first session, at most three times.
+5. Failures go back to the porting session, at most three times.
 
 A port that passes becomes the local branch `port/TARGET`. Your working tree is
 not touched and nothing is pushed. Probes that Claude called unrelated to the

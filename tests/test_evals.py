@@ -136,17 +136,24 @@ class RunTest(unittest.TestCase):
         prompts = {}
 
         def fake(ws, role, prompt, budget, transcript, **kwargs):
-            prompts.setdefault(arm, (prompt, kwargs))
+            if role == "port":
+                prompts.setdefault(arm, (prompt, kwargs))
             return session.Reply("s", "PORT COMPLETE")
 
         def work(ws, target, budget, out, cpython, run, log, **settings):
             return port.port(ws, target, budget, out, cpython, run=run, log=log,
-                             check=lambda ws, s: [], hints={"c": "x.c", "java": "X"}, **settings)
+                             check=lambda ws, t, s: [], try_probes=lambda ws, t, s: [],
+                             start=port.Start("x.c", "X", exists=False), **settings)
         task = tasks.load()[0]
         for arm in compare.ARMS:
             got = run.attempt(task, arm, None, session.Budget(), self.out, "py", False, fake, work)
             # No probe was usable, so the agent must not claim success
             self.assertEqual(arm == "baseline", got["claimed"])
+        # Finding nothing to do is a claim that the target is right
+        finished = port.Report("x", outcome="unchanged")
+        got = run.attempt(task, "agent", None, session.Budget(), self.out, "py", False, fake,
+                          lambda *args, **kwargs: finished)
+        self.assertTrue(got["claimed"])
         (before, options), (after, same) = prompts["baseline"], prompts["agent"]
         self.assertTrue(after.startswith(before))
         self.assertEqual(options, same)

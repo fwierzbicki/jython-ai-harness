@@ -83,7 +83,7 @@ def attempt(task, arm, ws, budget, out, cpython, api, run=session.run, work=port
         r = work(ws, task.target, budget, out, cpython, run=run, log=lambda m: None, api=api)
         (out / "report.json").write_text(json.dumps(port.asdict(r), indent=2), encoding="utf-8")
         # The agent's word is its gate's verdict, not Claude's
-        return {"claimed": r.outcome == "ported", "stopped": r.stopped, "rounds": r.rounds}
+        return {"claimed": r.outcome in ("ported", "unchanged"), "stopped": r.stopped, "rounds": r.rounds}
     reply = run(ws, "port", port.TASK.format(target=task.target), budget, out / "port.jsonl",
                 cpython=cpython, api=api)
     return {"claimed": port.claimed_complete(reply.text), "stopped": reply.stopped, "rounds": 0}
