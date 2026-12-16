@@ -1,23 +1,17 @@
 diff --git a/core/src/main/java/org/python/core/PyUnicode.java b/core/src/main/java/org/python/core/PyUnicode.java
-index ddc07bf..253b818 100644
+index de579d2..efbdabd 100644
 --- a/core/src/main/java/org/python/core/PyUnicode.java
 +++ b/core/src/main/java/org/python/core/PyUnicode.java
-@@ -2102,11 +2102,13 @@ public class PyUnicode implements CraftedPyObject, PyDict.Key {
-     /*
-     @ExposedMethod(defaults = "8", doc = BuiltinDocs.str_expandtabs_doc)
-     */
-+    @PythonMethod(primary = false)
-     Object expandtabs(int tabsize) {
+@@ -2287,7 +2287,7 @@ public class PyUnicode implements WithClass, PyDict.Key {
+      * @param tabsize number of spaces to tab to
+      * @return tab-expanded string
+      */
+-    @Exposed.PythonMethod
++    @Exposed.PythonMethod(positionalOnly = false)
+     Object expandtabs(@Default("8") int tabsize) {
          return expandtabs(delegate, tabsize);
      }
- 
--    static Object expandtabs(String self, int tabsize) {
-+    @PythonMethod(positionalOnly = false)
-+    static Object expandtabs(String self, @Default("8") int tabsize) {
-         return expandtabs( adapt(self), tabsize);
-     }
- 
-@@ -2126,9 +2128,11 @@ public class PyUnicode implements CraftedPyObject, PyDict.Key {
+@@ -2320,9 +2320,11 @@ public class PyUnicode implements WithClass, PyDict.Key {
          while (si.hasNext()) {
              int c = si.nextInt();
              if (c == '\t') {

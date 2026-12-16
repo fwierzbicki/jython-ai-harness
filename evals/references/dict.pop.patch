@@ -1,0 +1,43 @@
+diff --git a/core/src/main/java/org/python/core/Abstract.java b/core/src/main/java/org/python/core/Abstract.java
+index 7be1911..2a2b43d 100644
+--- a/core/src/main/java/org/python/core/Abstract.java
++++ b/core/src/main/java/org/python/core/Abstract.java
+@@ -305,7 +305,7 @@ public class Abstract {
+         try {
+             return (int)rep.op_hash().invokeExact(v);
+         } catch (EmptyException e) {
+-            throw typeError("unhashable type: %s", v);
++            throw typeError("unhashable type: '%.200s'", v);
+         }
+     }
+ 
+diff --git a/core/src/main/java/org/python/core/PyDict.java b/core/src/main/java/org/python/core/PyDict.java
+index 921dea1..de1c263 100644
+--- a/core/src/main/java/org/python/core/PyDict.java
++++ b/core/src/main/java/org/python/core/PyDict.java
+@@ -13,6 +13,8 @@ import java.util.Set;
+ 
+ import org.python.internal._PyUtil;
+ import org.python.support.InterpreterError;
++import org.python.types.Exposed.Default;
++import org.python.types.Exposed.PythonMethod;
+ import org.python.types.TypeSpec;
+ import org.python.types.WithClass;
+ 
+@@ -259,6 +261,16 @@ public class PyDict extends AbstractMap<Object, Object> implements WithClass {
+ 
+     // methods --------------------------------------------------------
+ 
++    // Compare CPython dict_pop_impl in dictobject.c
++    @PythonMethod
++    Object pop(Object key, @Default("<no default>") Object dflt) {
++        Key k = toKey(key);
++        if (map.containsKey(k)) { return map.remove(k); }
++        // The exposer has no other way to say that an argument was not given
++        if (!"<no default>".equals(dflt)) { return dflt; }
++        throw new PyKeyError(PyKeyError.TYPE, PyTuple.of(key));
++    }
++
+     /**
+      * Update the dictionary with the contents of another mapping object,
+      * allowing replacement of matching keys. This supports the

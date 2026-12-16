@@ -1,0 +1,39 @@
+target = "str.startswith"
+stratum = "finish"
+reduced = false
+pilot = true
+
+# Python sessions, separated by blank lines. CPython supplies the answers.
+cases = '''
+"hello".startswith("he")
+
+"hello".startswith("la")
+
+"hello".startswith("")
+
+"hello".startswith("", 5)
+
+"hello".startswith("", 6)
+
+"hello".startswith("ll", 2)
+
+"hello".startswith("ll", 2, 3)
+
+"hello".startswith("ell", 1, -1)
+
+"hello".startswith("lo", -2)
+
+"hello".startswith(("x", "he"))
+
+"hello".startswith(())
+
+"he".startswith("hello")
+
+"\U0001f600a".startswith("\U0001f600")
+
+"hello".startswith(1)
+
+"hello".startswith(("x", 1))
+
+"hello".startswith(["he"])
+'''

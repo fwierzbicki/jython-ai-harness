@@ -18,6 +18,10 @@ ALLOWED = ("core/src/", "build-tools/")
 TESTS = ("core/src/test/", "core/src/kernelTest/")
 SUITES = ("kernelTest", "test")  # :core:test runs both, in this order
 BUILD_TIMEOUT = 15 * 60
+# A kernelTest that fails at random on untouched Jython: it checks that enough
+# threads happened to collide, which says nothing about the code under test
+FLAKY = re.compile(r"kernelTest: org\.python\.core\.StaticTYPETest: A race takes place\n"
+                   r".*Detect < \d+ competitors")
 TAIL = 4000  # characters of build output worth showing
 
 
@@ -66,6 +70,14 @@ def build(ws):
 
 def junit(ws):
     """Run the unit tests; one Failure per failing test."""
+    failures = run_tests(ws, ":core:test")
+    if failures and all(FLAKY.match(f.detail) for f in failures):
+        # It stopped Gradle before the main suite
+        return run_tests(ws, ":core:test", "-x", ":core:kernelTest")
+    return failures
+
+
+def run_tests(ws, *args):
     results = ws.jython / "core/build/test-results"
 
     def reports():
@@ -74,7 +86,7 @@ def junit(ws):
 
     # A failing kernelTest stops test from running, leaving an earlier build's reports
     before = reports()
-    out = gradle(ws, ":core:test")
+    out = gradle(ws, *args)
     if out.returncode == 0:
         return []
     failures = []

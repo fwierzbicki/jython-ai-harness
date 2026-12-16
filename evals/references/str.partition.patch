@@ -1,44 +1,29 @@
 diff --git a/core/src/main/java/org/python/core/PyUnicode.java b/core/src/main/java/org/python/core/PyUnicode.java
-index ddc07bf..d49700c 100644
+index de579d2..d01abf9 100644
 --- a/core/src/main/java/org/python/core/PyUnicode.java
 +++ b/core/src/main/java/org/python/core/PyUnicode.java
-@@ -900,11 +900,13 @@ public class PyUnicode implements CraftedPyObject, PyDict.Key {
-     /*
-     @ExposedMethod(doc = BuiltinDocs.unicode_partition_doc)
-     */
-+    @PythonMethod(primary = false)
-     PyTuple partition(Object sep) {
-         PyTuple r = partition(delegate, sep);
-         return r != null ? r : Py.tuple(this, "", "");
-     }
- 
-+    @PythonMethod
-     static PyTuple partition(String self, Object sep) {
-         PyTuple r = partition(adapt(self), sep);
-         return r != null ? r : Py.tuple(self, "", "");
-@@ -926,7 +928,8 @@ public class PyUnicode implements CraftedPyObject, PyDict.Key {
+@@ -920,7 +920,8 @@ public class PyUnicode implements WithClass, PyDict.Key {
           * them, and the slice is always the whole string.
           */
          // An iterator on p, the separator.
 -        CodepointDelegate p = adaptSeparator("partition", sep);
 +        CodepointDelegate p = ensureStr(sep);
-+        if (p.length() == 0) { throw new ValueError("empty separator"); }
++        if (p.length() == 0) { throw PyErr.format(PyExc.ValueError, "empty separator"); }
          CodepointIterator pi = p.iterator(0);
          int sChar, pChar = pi.nextInt(), pLength = p.length();
          CodepointIterator.Mark pMark = pi.mark();
-@@ -4462,6 +4465,15 @@ public class PyUnicode implements CraftedPyObject, PyDict.Key {
-         }
-     }
- 
-+    /** Adapt an argument the way CPython's ensure_unicode does. */
-+    private static CodepointDelegate ensureStr(Object v) throws TypeError {
+@@ -4677,6 +4678,14 @@ public class PyUnicode implements WithClass, PyDict.Key {
+      * @throws PyBaseException ({@link PyExc#TypeError TypeError}) if
+      *     {@code sub} cannot be wrapped as a delegate
+      */
++    static CodepointDelegate ensureStr(Object v) throws PyBaseException {
 +        try {
 +            return adapt(v);
 +        } catch (NoConversion nc) {
-+            throw new TypeError("must be str, not %s", PyType.of(v).getName());
++            throw PyErr.format(PyExc.TypeError, "must be str, not %s", PyType.of(v).getName());
 +        }
 +    }
 +
-     // Plumbing (Jython 2) -------------------------------------------
- 
-     // @formatter:off
+     static CodepointDelegate adaptRep(String method, Object replacement)
+             throws PyBaseException {
+         try {

@@ -98,8 +98,9 @@ It needs [uv](https://docs.astral.sh/uv/) and, on Linux, `bubblewrap` and
 ### Does it help?
 
 `evals/` compares the agent (after) with one Claude session that has only the
-plugin (before), on 24 ports with hidden cases answered by CPython. It has not
-been run yet: until it has, there is no evidence that the agent is better.
+plugin (before), on 24 targets with hidden cases answered by CPython: 12 that
+exist but are partly wrong, and 12 that are missing. It has not been run yet:
+until it has, there is no evidence that the agent is better.
 
     uv run python -m evals.run --pilot --billing plan --dry-run   # no usage
     uv run python -m evals.run --pilot --billing plan             # 6 runs
@@ -108,17 +109,24 @@ been run yet: until it has, there is no evidence that the agent is better.
 
 Add `--jython DIR` to `evals.run` and `evals.grade` unless you are in the Jython
 checkout. Repeat a command to carry on after a usage limit, or after
-`--max-runs N`. The pilot shows what a run costs; choose between `--reduced`
-and `--full` (144 runs) from that, before looking at which arm is ahead. Both
-arms get the same model, effort, tools, sandbox, turns and time.
+`--max-runs N`. An experiment keeps the Jython commit it started from (`--base`,
+or `HEAD`), so you can update the checkout meanwhile. The pilot uses 3 targets of
+its own and shows what a run costs; choose between `--reduced` and `--full` (144
+runs) from that, before looking at which arm is ahead. Both arms get the same
+model, effort, tools, sandbox, turns and time.
 
 A port is *solved* when every hidden case matches, the unit tests pass in a
 fresh checkout, `bar_guard.py` finds nothing and only `core/src/` and
-`build-tools/` changed. Failures of the API or the machine are kept apart in
-`errors.jsonl` and retried. Don't tune the agent on these tasks and then quote
-their results: that needs new tasks.
+`build-tools/` changed. Some cases of a partly wrong target pass from the start,
+and breaking one means it is not solved. The secondary score is the share of the
+cases failing at the start that now pass. A run in which the agent stops early,
+finding nothing to do, is graded like any other. Failures of the API or the
+machine are kept apart in `errors.jsonl` and retried. Don't tune the agent on
+these tasks and then quote their results: that needs new tasks.
 
-`uv run python -m evals.grade --self-check` tests the grader without Claude.
+`uv run python -m evals.grade --self-check` tests the grader without Claude, on
+the known-good and deliberately wrong patches in `evals/references`. They apply
+to one Jython commit, at present `5d5b0d2fb`: pass it as `--base`.
 
 ## Changing the harness
 

@@ -47,7 +47,8 @@ def difference(table):
 
 METRICS = [
     ("Solved", lambda r: float(r["solved"]), "{:.0%}", "{:+.0%}"),
-    ("Hidden cases passed", lambda r: r["passed"] / r["cases"], "{:.0%}", "{:+.0%}"),
+    ("Failing cases fixed", lambda r: r["fixed"] / r["to_fix"], "{:.0%}", "{:+.0%}"),
+    ("Broke a passing case", lambda r: float(r["broken"] > 0), "{:.0%}", "{:+.0%}"),
     ("False success", lambda r: float(r["claimed"] and not r["solved"]), "{:.0%}", "{:+.0%}"),
     ("Hit a limit", lambda r: float(bool(r["stopped"])), "{:.0%}", "{:+.0%}"),
     ("Tests added", lambda r: r["tests_added"], "{:.1f}", "{:+.1f}"),
@@ -92,7 +93,7 @@ def report(rows, config, errors=0, partial=False):
         return "\n".join(out + ["No task has results for both arms."])
     _, low, high = difference(by_task(rows, METRICS[0][1]))
     out += [verdict(low, high), "", table(rows), ""]
-    for stratum, title in (("expose", "Java exists, not exposed"), ("write", "Needs new code")):
+    for stratum, title in (("finish", "Exists, partly wrong"), ("write", "Missing")):
         part = [r for r in rows if r["stratum"] == stratum]
         if by_task(part, lambda r: 1.0):
             out += [f"## {title}", "", table(part), ""]
@@ -103,6 +104,9 @@ def report(rows, config, errors=0, partial=False):
     for task, arms in sorted(solved.items()):
         out.append(f"| `{task}` | " + " | ".join(
             f"{sum(arms[a])}/{len(arms[a])}" for a in ARMS) + " |")
+    early = [r for r in rows if r["early"]]
+    out += ["", f"The agent stopped early in {len(early)} runs, finding nothing to do; "
+            f"{sum(not r['solved'] for r in early)} of those were not solved."]
     costs = [r for r in rows if r["cost_usd"] is None]
     if costs:
         out += ["", f"{len(costs)} runs stopped on time reported no cost and are left out "

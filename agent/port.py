@@ -45,8 +45,9 @@ used at the Jython REPL, including the types and messages of the exceptions it
 raises. It may be missing, or exist and be incomplete or wrong. Add JUnit tests
 for it.
 
-The CPython 3.11 sources are in ../cpython. Gradle works offline here. Leave the
-finished work uncommitted in the working tree. Nobody is available to answer
+The CPython 3.11 sources are in ../cpython. Gradle works offline here. The test
+"A race takes place" in StaticTYPETest fails at random whatever the code does:
+if it alone fails, run the tests again. Leave the finished work uncommitted in the working tree. Nobody is available to answer
 questions. When you stop, make the last line of your reply either
 `PORT COMPLETE` or `PORT INCOMPLETE: ` and the reason."""
 

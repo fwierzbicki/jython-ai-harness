@@ -1,6 +1,6 @@
 target = "str.join"
-stratum = "expose"
-reduced = true
+stratum = "finish"
+reduced = false
 pilot = false
 
 # Python sessions, separated by blank lines. CPython supplies the answers.

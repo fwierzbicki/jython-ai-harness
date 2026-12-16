@@ -1,0 +1,33 @@
+diff --git a/core/src/main/java/org/python/core/PyList.java b/core/src/main/java/org/python/core/PyList.java
+index bec7470..1253401 100644
+--- a/core/src/main/java/org/python/core/PyList.java
++++ b/core/src/main/java/org/python/core/PyList.java
+@@ -18,7 +18,9 @@ import java.util.function.Supplier;
+ import org.python.core.PySlice.Indices;
+ import org.python.core.PyUtil.NoConversion;
+ import org.python.support.InterpreterError;
++import org.python.types.Exposed.Default;
+ import org.python.types.Exposed.DocString;
++import org.python.types.Exposed.KeywordOnly;
+ import org.python.types.Exposed.PythonMethod;
+ import org.python.types.Feature;
+ import org.python.types.TypeSpec;
+@@ -396,9 +398,15 @@ public class PyList implements List<Object>, WithClass {
+             Return first index of value.
+ 
+             Raises ValueError if the value is not present.""")
+-    final synchronized int index(Object v, Object start, Object stop)
+-            throws PyBaseException, Throwable {
+-        return delegate.index(v, start, stop);
++    final synchronized int index(Object v, @Default("0") Object start,
++            @Default("None") Object stop) throws PyBaseException, Throwable {
++        // Compare CPython list_index_impl in listobject.c
++        try {
++            return delegate.index(v, start, stop == Py.None ? null : stop);
++        } catch (PyBaseException e) {
++            if (e.getType() != PyExc.ValueError) { throw e; }
++            throw PyErr.format(PyExc.ValueError, "%s is not in list", Abstract.repr(v));
++        }
+     }
+ 
+     /**

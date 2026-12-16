@@ -346,6 +346,17 @@ class WorkspaceTest(Temp):
                                subprocess.CompletedProcess(a, 1, "no toolchain", "")):
             self.assertEqual(["no toolchain"], [f.detail for f in gate.junit(self.ws)])
 
+    def test_random_race_failure_is_ignored(self):
+        race = gate.Failure("tests", "kernelTest: org.python.core.StaticTYPETest: A race takes "
+                            "place\norg.opentest4j.AssertionFailedError: Detect < 4 competitors.")
+        real = gate.Failure("tests", "kernelTest: org.python.core.TypeInitTest: x\nno")
+        for first, second, want in (([], None, []), ([race], [], []), ([race], [real], [real]),
+                                    ([race, real], None, [race, real])):
+            results = [first] if second is None else [first, second]
+            with mock.patch.object(gate, "run_tests", side_effect=results) as run:
+                self.assertEqual(want, gate.junit(self.ws))
+            self.assertEqual(len(results), run.call_count)
+
     def test_deliver_leaves_the_checkout_alone(self):
         mine = self.top / "mine"
         git(self.top, "clone", "-q", str(self.ws.jython), str(mine))

@@ -1,5 +1,5 @@
 target = "list.extend"
-stratum = "write"
+stratum = "finish"
 reduced = false
 pilot = false
 
@@ -48,4 +48,10 @@ len(x)
 [1].extend(3)
 
 [1].extend(1.5)
+
+[1].extend(True)
+
+x = [1]
+x.extend(3)
+x == [1]
 '''

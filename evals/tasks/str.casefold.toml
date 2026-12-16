@@ -1,0 +1,39 @@
+target = "str.casefold"
+stratum = "write"
+reduced = true
+pilot = false
+
+# Python sessions, separated by blank lines. CPython supplies the answers.
+cases = '''
+"Hello World".casefold()
+
+"".casefold()
+
+"already lower 123".casefold()
+
+"stra\xdfe".casefold()
+
+"ẞ".casefold() == "ss"
+
+"Σσς".casefold() == "σσσ"
+
+"İ".casefold() == "i̇"
+
+"ı".casefold() == "ı"
+
+"ﬁx".casefold() == "fix"
+
+"ŉ".casefold() == "ʼn"
+
+"\xb5".casefold() == "μ"
+
+"ſ".casefold()
+
+"\U00010400a".casefold() == "\U00010428a"
+
+"\U0001f600A".casefold() == "\U0001f600a"
+
+len("ΐ".casefold())
+
+"\xc9T\xc9".casefold() == "\xe9t\xe9"
+'''

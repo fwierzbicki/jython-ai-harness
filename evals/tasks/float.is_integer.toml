@@ -1,5 +1,5 @@
 target = "float.is_integer"
-stratum = "expose"
+stratum = "write"
 reduced = false
 pilot = false
 

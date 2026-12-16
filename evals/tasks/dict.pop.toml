@@ -1,0 +1,45 @@
+target = "dict.pop"
+stratum = "write"
+reduced = false
+pilot = true
+
+# Python sessions, separated by blank lines. CPython supplies the answers.
+# None is for a missing key: Jython prints no KeyError properly, whatever raises it.
+cases = '''
+d = {"a": 1, "b": 2}
+d.pop("a")
+d == {"b": 2}
+
+{"a": 1}.pop("a", 5)
+
+{"a": 1}.pop("b", 5)
+
+{"a": 1}.pop("b", None) is None
+
+d = {"a": 1}
+d.pop("b", 5)
+d == {"a": 1}
+
+{"a": None}.pop("a", 5) is None
+
+d = {1: "x"}
+d.pop(True)
+d == {}
+
+{(1, 2): "t"}.pop((1, 2))
+
+d = {"a": 1}
+d.pop("a")
+d.pop("a", 7)
+
+{}.pop("a", "z")
+
+{"a": 1}.pop([])
+
+{"a": 1}.pop(([],), 2)
+
+x = [1]
+{"a": x}.pop("a") is x
+
+{"a\U0001f600": 3}.pop("a\U0001f600")
+'''

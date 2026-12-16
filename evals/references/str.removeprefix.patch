@@ -1,16 +1,16 @@
 diff --git a/core/src/main/java/org/python/core/PyUnicode.java b/core/src/main/java/org/python/core/PyUnicode.java
-index ddc07bf..e3739dd 100644
+index de579d2..f73b14a 100644
 --- a/core/src/main/java/org/python/core/PyUnicode.java
 +++ b/core/src/main/java/org/python/core/PyUnicode.java
-@@ -4462,6 +4462,29 @@ public class PyUnicode implements CraftedPyObject, PyDict.Key {
-         }
+@@ -2281,6 +2281,29 @@ public class PyUnicode implements WithClass, PyDict.Key {
+         return new PyUnicode(buf);
      }
  
 +    // Compare CPython unicode_removeprefix_impl in unicodeobject.c
-+    @PythonMethod(primary = false)
++    @Exposed.PythonMethod
 +    Object removeprefix(Object prefix) { return removeprefix(delegate, prefix); }
 +
-+    @PythonMethod
++    @Exposed.PythonMethod(primary = false)
 +    static Object removeprefix(String self, Object prefix) {
 +        return removeprefix(adapt(self), prefix);
 +    }
@@ -20,7 +20,7 @@ index ddc07bf..e3739dd 100644
 +        try {
 +            p = adapt(prefix);
 +        } catch (NoConversion nc) {
-+            throw new TypeError("removeprefix() argument must be str, not %s",
++            throw PyErr.format(PyExc.TypeError, "removeprefix() argument must be str, not %s",
 +                    PyType.of(prefix).getName());
 +        }
 +        if (!startswith(s, p, getSliceIndices(s, null, null))) { return s.principal(); }
@@ -29,6 +29,6 @@ index ddc07bf..e3739dd 100644
 +        return wrap(buf.take());
 +    }
 +
-     // Plumbing (Jython 2) -------------------------------------------
- 
-     // @formatter:off
+     /**
+      * Python {@code str.expandtabs}.
+      *

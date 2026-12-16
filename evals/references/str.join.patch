@@ -1,54 +1,21 @@
-diff --git a/core/src/main/java/org/python/core/PySequence.java b/core/src/main/java/org/python/core/PySequence.java
-index 116ec3a..a9029d3 100644
---- a/core/src/main/java/org/python/core/PySequence.java
-+++ b/core/src/main/java/org/python/core/PySequence.java
-@@ -188,6 +188,15 @@ public class PySequence extends Abstract {
- 
-         } else {
-             // Not one of the ready-made lists
-+            if (PyUnicode.TYPE.check(o)) {
-+                List<Object> chars = new java.util.ArrayList<>();
-+                o.toString().codePoints().forEach(c -> chars.add(Character.toString(c)));
-+                return chars;
-+            } else if (!Abstract.iterableCheck(o)
-+                    && !Slot.op_getitem.isDefinedFor(Operations.of(o))) {
-+                if (exc != null) { throw exc.get(); }
-+                throw Abstract.typeError("'%.200s' object is not iterable", o);
-+            }
-             throw new MissingFeature("fastList() from  iterable or sequence");
-         }
-     }
 diff --git a/core/src/main/java/org/python/core/PyUnicode.java b/core/src/main/java/org/python/core/PyUnicode.java
-index ddc07bf..50aee49 100644
+index de579d2..a93e1cc 100644
 --- a/core/src/main/java/org/python/core/PyUnicode.java
 +++ b/core/src/main/java/org/python/core/PyUnicode.java
-@@ -2177,10 +2177,12 @@ public class PyUnicode implements CraftedPyObject, PyDict.Key {
-     /*
-     @ExposedMethod(doc = BuiltinDocs.str_join_doc)
-     */
-+    @PythonMethod(primary = false)
-     Object join(Object iterable) throws TypeError, Throwable {
-         return join(delegate, iterable);
-     }
- 
-+    @PythonMethod
-     static Object join(String self, Object iterable)
-             throws TypeError, Throwable {
-         return join(adapt(self), iterable);
-@@ -2202,8 +2204,7 @@ public class PyUnicode implements CraftedPyObject, PyDict.Key {
+@@ -2423,8 +2423,7 @@ public class PyUnicode implements WithClass, PyDict.Key {
           * as a Java List.
           */
          List<Object> parts = PySequence.fastList(iterable,
 -                () -> Abstract.argumentTypeError("join", "", "iterable",
 -                        iterable));
-+                () -> new TypeError("can only join an iterable"));
++                () -> PyErr.format(PyExc.TypeError, "can only join an iterable"));
  
          /*
           * It is safe assume L is constant since either seq is a
-@@ -2274,7 +2275,7 @@ public class PyUnicode implements CraftedPyObject, PyDict.Key {
- 
-     private static TypeError joinArgumentTypeError(Object item, int i) {
-         return new TypeError(
+@@ -2496,7 +2495,7 @@ public class PyUnicode implements WithClass, PyDict.Key {
+     private static PyBaseException joinArgumentTypeError(Object item,
+             int i) {
+         return PyErr.format(PyExc.TypeError,
 -                "sequence item %d: expected str, %.80s found", i,
 +                "sequence item %d: expected str instance, %.80s found", i,
                  PyType.of(item).getName());

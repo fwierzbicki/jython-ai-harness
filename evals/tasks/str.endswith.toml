@@ -1,5 +1,5 @@
 target = "str.endswith"
-stratum = "expose"
+stratum = "finish"
 reduced = false
 pilot = false
 

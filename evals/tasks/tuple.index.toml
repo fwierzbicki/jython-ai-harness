@@ -1,5 +1,5 @@
 target = "tuple.index"
-stratum = "expose"
+stratum = "finish"
 reduced = false
 pilot = false
 

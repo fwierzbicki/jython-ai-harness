@@ -1,18 +1,8 @@
 diff --git a/core/src/main/java/org/python/core/PyLong.java b/core/src/main/java/org/python/core/PyLong.java
-index 319959c..0e8176a 100644
+index b34be7f..c8d3687 100644
 --- a/core/src/main/java/org/python/core/PyLong.java
 +++ b/core/src/main/java/org/python/core/PyLong.java
-@@ -13,6 +13,9 @@ import java.util.Map;
- 
- import org.python.base.InterpreterError;
- import org.python.base.MissingFeature;
-+import org.python.core.Exposed.Default;
-+import org.python.core.Exposed.KeywordOnly;
-+import org.python.core.Exposed.PythonMethod;
- import org.python.core.PyObjectUtil.NoConversion;
- import org.python.core.Slot.EmptyException;
- import org.python.core.stringlib.FloatFormatter;
-@@ -512,6 +515,10 @@ public class PyLong extends AbstractPyObject implements PyDict.Key {
+@@ -312,6 +312,10 @@ public class PyLong implements /* PyDict.Key, */ WithClass {
          }
      }
  
@@ -20,6 +10,6 @@ index 319959c..0e8176a 100644
 +    @PythonMethod
 +    static int bit_count(Object self) { return asBigInteger(self).abs().bitCount(); }
 +
-     // @ExposedMethod(doc = BuiltinDocs.long___format___doc)
-     static final Object __format__(Object self, Object formatSpec) {
- 
+     // @ExposedMethod(doc = BuiltinDocs.long_bit_length_doc)
+     static int bit_length(Object self) {
+         try {

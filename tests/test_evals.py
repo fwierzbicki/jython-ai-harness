@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT-0
 """Test the eval runner and report offline, with scripted runs."""
 
-import argparse, contextlib, io, json, sys, tempfile, unittest
+import argparse, contextlib, io, json, sys, tempfile, unittest, unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -15,8 +15,9 @@ except ImportError as e:
 
 
 def row(task, arm, rep=0, solved=True, **kwargs):
-    return {"task": task, "arm": arm, "rep": rep, "stratum": "expose", "solved": solved,
+    return {"task": task, "arm": arm, "rep": rep, "stratum": "finish", "solved": solved,
             "claimed": True, "stopped": None, "passed": 12 if solved else 6, "cases": 12,
+            "fixed": 6 if solved else 0, "to_fix": 6, "broken": 0, "early": False,
             "tests_added": 2, "cost_usd": 1.0, "tokens": 1000, "turns": 10, "seconds": 60.0,
             "rounds": 0, "failures": [], **kwargs}
 
@@ -25,17 +26,52 @@ class TasksTest(unittest.TestCase):
 
     def test_shape(self):
         every = tasks.load()
-        self.assertEqual(24, len(every))
-        for chosen, size in ((every, 12), ([t for t in every if t.reduced], 6)):
-            for stratum in ("expose", "write"):
+        counted = [t for t in every if run.SIZES["full"][0](t)]
+        for chosen, size in ((counted, 12), ([t for t in every if t.reduced], 6)):
+            for stratum in ("finish", "write"):
                 self.assertEqual(size, sum(t.stratum == stratum for t in chosen))
-        self.assertEqual(3, sum(t.pilot for t in every))
+        pilot = [t for t in every if t.pilot]
+        self.assertEqual(3, len(pilot))
+        self.assertEqual({"finish", "write"}, {t.stratum for t in pilot})
+        self.assertFalse(any(t.reduced for t in pilot))  # it must not preview what counts
+        wrong = {p.stem for p in grade.WRONG.glob("*.patch")}
+        for stratum in ("finish", "write"):
+            self.assertLessEqual(2, sum(t.stratum == stratum and t.target in wrong for t in every))
         for t in every:
             with self.subTest(t.target):
                 self.assertGreaterEqual(len(t.cases), 12)
                 self.assertEqual(len(t.cases), len(set(t.cases)))
                 self.assertTrue((grade.REFERENCES / f"{t.target}.patch").is_file())
                 port.parse(t.target)
+
+
+class GradeTest(unittest.TestCase):
+
+    def grade(self, *passing, before):
+        """Grade a patch after which only the passing cases match."""
+        task = tasks.Task("str.find", "finish", False, False, ("1", "2", "3", "4"))
+        ws = unittest.mock.MagicMock()
+        with unittest.mock.patch.object(workspace, "create", return_value=ws), \
+                unittest.mock.patch.multiple(
+                    grade.gate, scope=lambda ws: [], bar=lambda ws: [], build=lambda ws: [],
+                    junit=lambda ws: [], conform=lambda ws, cases: [
+                        {"source": c, "match": c in passing} for c in cases]):
+            return grade.grade(task, "", None, before)
+
+    def test_scores(self):
+        g = self.grade("1", "2", "3", "4", before=["2", "3", "4"])
+        self.assertEqual((True, 3, 3, 0), (g["solved"], g["fixed"], g["to_fix"], g["broken"]))
+        # Fixing the faults does not make up for breaking what worked
+        g = self.grade("2", "3", "4", before=["2", "3", "4"])
+        self.assertEqual((False, 3, 3, 1), (g["solved"], g["fixed"], g["to_fix"], g["broken"]))
+
+    def test_fairness(self):
+        finish, write = (tasks.Task("x", kind, False, False, ("1", "2", "3", "4"))
+                         for kind in ("finish", "write"))
+        self.assertIsNone(grade.unfair(finish, ["1", "2", "3"]))
+        self.assertIn("only 2", grade.unfair(finish, ["1", "2"]))
+        self.assertIsNone(grade.unfair(write, ["1", "2", "3", "4"]))
+        self.assertIn("['4']", grade.unfair(write, ["1", "2", "3"]))
 
 
 class RunTest(unittest.TestCase):
@@ -132,6 +168,20 @@ class RunTest(unittest.TestCase):
         with self.assertRaisesRegex(session.SetupError, "base changed"):
             run.freeze(self.out, {"base": "2"})
 
+    def test_jython_commit_is_pinned(self):
+        with unittest.mock.patch.object(workspace, "git", lambda *a, cwd: a[2] + "\n"):
+            self.assertEqual("HEAD^{commit}", run.pinned(self.out, None, None))
+            (self.out / "config.json").write_text('{"base": "abc"}')
+            self.assertEqual("abc^{commit}", run.pinned(self.out, None, None))
+            self.assertEqual("def^{commit}", run.pinned(self.out, None, "def"))
+
+    def test_untouched_cases_are_worked_out_once(self):
+        with unittest.mock.patch.object(grade, "untouched", return_value={"a": ["1"]}) as work, \
+                contextlib.redirect_stdout(io.StringIO()):
+            for _ in range(2):
+                self.assertEqual({"a": ["1"]}, run.cases_before(self.out, {}, None, "abc"))
+        work.assert_called_once()
+
     def test_both_arms_get_the_same_request(self):
         prompts = {}
 
@@ -153,7 +203,7 @@ class RunTest(unittest.TestCase):
         finished = port.Report("x", outcome="unchanged")
         got = run.attempt(task, "agent", None, session.Budget(), self.out, "py", False, fake,
                           lambda *args, **kwargs: finished)
-        self.assertTrue(got["claimed"])
+        self.assertEqual((True, True), (got["claimed"], got["early"]))
         (before, options), (after, same) = prompts["baseline"], prompts["agent"]
         self.assertTrue(after.startswith(before))
         self.assertEqual(options, same)
@@ -184,6 +234,12 @@ class CompareTest(unittest.TestCase):
     def test_worse(self):
         self.assertIn("solved **fewer**",
                       compare.report(self.rows(lambda i: True, lambda i: False), self.CONFIG))
+
+    def test_early_stops_are_reported(self):
+        rows = self.rows(lambda i: True, lambda i: True)
+        rows += [row("t0", "agent", 2, solved=False, early=True), row("t0", "baseline", 2)]
+        self.assertIn("stopped early in 1 runs, finding nothing to do; 1 of those were not solved",
+                      compare.report(rows, self.CONFIG))
 
     def test_task_with_one_arm_is_left_out(self):
         table = compare.by_task([row("a", "agent")], lambda r: 1.0)
