@@ -1,0 +1,40 @@
+diff --git a/core/src/main/java/org/python/core/PyUnicode.java b/core/src/main/java/org/python/core/PyUnicode.java
+index de579d2..8fbcb08 100644
+--- a/core/src/main/java/org/python/core/PyUnicode.java
++++ b/core/src/main/java/org/python/core/PyUnicode.java
+@@ -2281,6 +2281,35 @@ public class PyUnicode implements WithClass, PyDict.Key {
+         return new PyUnicode(buf);
+     }
+ 
++    // Compare CPython unicode_casefold_impl in unicodeobject.c
++    @Exposed.PythonMethod
++    Object casefold() { return casefold(delegate); }
++
++    @Exposed.PythonMethod(primary = false)
++    static Object casefold(String self) { return casefold(adapt(self)); }
++
++    private static Object casefold(CodepointDelegate s) {
++        IntArrayBuilder buf = new IntArrayBuilder();
++        CodepointIterator si = s.iterator(0);
++        while (si.hasNext()) {
++            int c = si.nextInt();
++            if (c == 0x131 || Character.getType(c) == Character.SURROGATE) {
++                buf.append(c); // Java would make dotless i into i
++            } else {
++                // Java has no full case folding. Twice, as U+1E9E lowers to U+00DF.
++                String t = Character.toString(c);
++                for (int i = 0; i < 2; i++) {
++                    t = t.toUpperCase(java.util.Locale.ROOT).codePoints()
++                            .mapToObj(x -> Character.toString(x)
++                                    .toLowerCase(java.util.Locale.ROOT))
++                            .collect(Collectors.joining());
++                }
++                t.codePoints().forEach(buf::append);
++            }
++        }
++        return wrap(buf.take());
++    }
++
+     /**
+      * Python {@code str.expandtabs}.
+      *

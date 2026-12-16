@@ -18,9 +18,9 @@ DIR = Path(__file__).resolve().parent / "tasks"
 @dataclass(frozen=True)
 class Task:
     target: str
-    stratum: str  # "expose": Java for it exists; "write": it needs new code
+    stratum: str  # "finish": it exists but is partly wrong; "write": it is missing
     reduced: bool  # in the 12-task subset
-    pilot: bool
+    pilot: bool  # for trying the machinery only: never in an experiment that counts
     cases: tuple
 
 

@@ -1,5 +1,5 @@
 target = "list.sort"
-stratum = "write"
+stratum = "finish"
 reduced = true
 pilot = false
 

@@ -1,8 +1,8 @@
 diff --git a/core/src/main/java/org/python/core/PyUnicode.java b/core/src/main/java/org/python/core/PyUnicode.java
-index ddc07bf..90ad66d 100644
+index de579d2..c74bf8d 100644
 --- a/core/src/main/java/org/python/core/PyUnicode.java
 +++ b/core/src/main/java/org/python/core/PyUnicode.java
-@@ -827,10 +827,10 @@ public class PyUnicode implements CraftedPyObject, PyDict.Key {
+@@ -815,10 +815,10 @@ public class PyUnicode implements WithClass, PyDict.Key {
  
      private static int rfind(CodepointDelegate s, Object sub,
              Object start, Object end) {
@@ -15,52 +15,51 @@ index ddc07bf..90ad66d 100644
          else
              return rfind(s, p, slice);
      }
-@@ -1620,12 +1620,14 @@ public class PyUnicode implements CraftedPyObject, PyDict.Key {
-     /*
-     @ExposedMethod(defaults = {"null", "null"}, doc = BuiltinDocs.unicode_index_doc)
-     */
-+    @PythonMethod(primary = false)
-     int rindex(Object sub, Object start, Object end) throws ValueError {
+@@ -1661,7 +1661,8 @@ public class PyUnicode implements WithClass, PyDict.Key {
+      *     {@code sub} is not found
+      */
+     @Exposed.PythonMethod
+-    int rindex(Object sub, Object start, Object end)
++    int rindex(Object sub, @Default("None") Object start,
++            @Default("None") Object end)
+             throws PyBaseException {
          return checkIndexReturn(rfind(delegate, sub, start, end));
      }
- 
--    static int rindex(String self, Object sub, Object start,
--            Object end) {
-+    @PythonMethod
-+    static int rindex(String self, Object sub, @Default("None") Object start,
-+            @Default("None") Object end) {
-         return checkIndexReturn(rfind(adapt(self), sub, start, end));
-     }
- 
-@@ -4462,6 +4464,31 @@ public class PyUnicode implements CraftedPyObject, PyDict.Key {
-         }
-     }
- 
-+    /** Adapt an argument the way CPython's ensure_unicode does. */
-+    private static CodepointDelegate ensureStr(Object v) throws TypeError {
+@@ -4677,6 +4678,14 @@ public class PyUnicode implements WithClass, PyDict.Key {
+      * @throws PyBaseException ({@link PyExc#TypeError TypeError}) if
+      *     {@code sub} cannot be wrapped as a delegate
+      */
++    static CodepointDelegate ensureStr(Object v) throws PyBaseException {
 +        try {
 +            return adapt(v);
 +        } catch (NoConversion nc) {
-+            throw new TypeError("must be str, not %s", PyType.of(v).getName());
++            throw PyErr.format(PyExc.TypeError, "must be str, not %s", PyType.of(v).getName());
 +        }
 +    }
 +
-+    /** Whether the empty string is found in the slice (as ADJUST_INDICES has it). */
+     static CodepointDelegate adaptRep(String method, Object replacement)
+             throws PyBaseException {
+         try {
+@@ -4784,6 +4793,22 @@ public class PyUnicode implements WithClass, PyDict.Key {
+      * @throws PyBaseException if {@code start} or {@code end} cannot be
+      *     considered an index (or from their {@code __index__})
+      */
 +    private static boolean findsEmpty(CodepointDelegate s, Object start, Object end) {
++        // Compare CPython ADJUST_INDICES in unicodeobject.c
 +        try {
 +            int L = s.length();
-+            int i = start == null ? 0 : PyNumber.sliceIndex(start, 0);
-+            int j = end == null ? L : PyNumber.sliceIndex(end, L);
++            int i = start == null || start == Py.None ? 0 : PyNumber.sliceIndex(start, 0);
++            int j = end == null || end == Py.None ? L : PyNumber.sliceIndex(end, L);
 +            if (i < 0) { i = Math.max(0, i + L); }
 +            j = j < 0 ? Math.max(0, j + L) : Math.min(L, j);
 +            return i <= j;
-+        } catch (PyException e) {
++        } catch (PyBaseException e) {
 +            throw e;
 +        } catch (Throwable t) {
 +            throw new InterpreterError(t, "non-python exception)");
 +        }
 +    }
 +
-     // Plumbing (Jython 2) -------------------------------------------
- 
-     // @formatter:off
+     private static PySlice.Indices getSliceIndices(CodepointDelegate s,
+             Object start, Object end) throws PyBaseException {
+         try {

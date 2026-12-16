@@ -1,24 +1,19 @@
 diff --git a/core/src/main/java/org/python/core/PyUnicode.java b/core/src/main/java/org/python/core/PyUnicode.java
-index ddc07bf..fe18dbd 100644
+index de579d2..b7088e3 100644
 --- a/core/src/main/java/org/python/core/PyUnicode.java
 +++ b/core/src/main/java/org/python/core/PyUnicode.java
-@@ -1643,21 +1643,23 @@ public class PyUnicode implements CraftedPyObject, PyDict.Key {
-     /*
-     @ExposedMethod(defaults = {"null", "null"}, doc = BuiltinDocs.unicode_count_doc)
-     */
-+    @PythonMethod(primary = false)
-     int count(Object sub, Object start, Object end) {
+@@ -1695,7 +1695,8 @@ public class PyUnicode implements WithClass, PyDict.Key {
+      *     {@code sub} type errors
+      */
+     @Exposed.PythonMethod
+-    int count(Object sub, Object start, Object end)
++    int count(Object sub, @Default("None") Object start,
++            @Default("None") Object end)
+             throws PyBaseException {
          return count(delegate, sub, start, end);
      }
- 
--    static int count(String self, Object sub, Object start,
--            Object end) {
-+    @PythonMethod
-+    static int count(String self, Object sub, @Default("None") Object start,
-+            @Default("None") Object end) {
-         return count(adapt(self), sub, start, end);
-     }
- 
+@@ -1729,10 +1730,10 @@ public class PyUnicode implements WithClass, PyDict.Key {
+      */
      private static int count(CodepointDelegate s, Object sub,
              Object start, Object end) {
 -        CodepointDelegate p = adaptSub("count", sub);
@@ -30,7 +25,7 @@ index ddc07bf..fe18dbd 100644
          else
              return count(s, p, slice);
      }
-@@ -1708,7 +1710,7 @@ public class PyUnicode implements CraftedPyObject, PyDict.Key {
+@@ -1782,7 +1783,7 @@ public class PyUnicode implements WithClass, PyDict.Key {
                      // We reached the end of p: it's a match.
                      count++;
                      // Catch pos up with si (matches do not overlap).
@@ -39,35 +34,41 @@ index ddc07bf..fe18dbd 100644
                  } else {
                      // We stopped on a mismatch: reset si to pos.
                      sPos.restore();
-@@ -4462,6 +4464,31 @@ public class PyUnicode implements CraftedPyObject, PyDict.Key {
-         }
-     }
- 
-+    /** Adapt an argument the way CPython's ensure_unicode does. */
-+    private static CodepointDelegate ensureStr(Object v) throws TypeError {
+@@ -4677,6 +4678,14 @@ public class PyUnicode implements WithClass, PyDict.Key {
+      * @throws PyBaseException ({@link PyExc#TypeError TypeError}) if
+      *     {@code sub} cannot be wrapped as a delegate
+      */
++    static CodepointDelegate ensureStr(Object v) throws PyBaseException {
 +        try {
 +            return adapt(v);
 +        } catch (NoConversion nc) {
-+            throw new TypeError("must be str, not %s", PyType.of(v).getName());
++            throw PyErr.format(PyExc.TypeError, "must be str, not %s", PyType.of(v).getName());
 +        }
 +    }
 +
-+    /** Whether the empty string is found in the slice (as ADJUST_INDICES has it). */
+     static CodepointDelegate adaptRep(String method, Object replacement)
+             throws PyBaseException {
+         try {
+@@ -4784,6 +4793,22 @@ public class PyUnicode implements WithClass, PyDict.Key {
+      * @throws PyBaseException if {@code start} or {@code end} cannot be
+      *     considered an index (or from their {@code __index__})
+      */
 +    private static boolean findsEmpty(CodepointDelegate s, Object start, Object end) {
++        // Compare CPython ADJUST_INDICES in unicodeobject.c
 +        try {
 +            int L = s.length();
-+            int i = start == null ? 0 : PyNumber.sliceIndex(start, 0);
-+            int j = end == null ? L : PyNumber.sliceIndex(end, L);
++            int i = start == null || start == Py.None ? 0 : PyNumber.sliceIndex(start, 0);
++            int j = end == null || end == Py.None ? L : PyNumber.sliceIndex(end, L);
 +            if (i < 0) { i = Math.max(0, i + L); }
 +            j = j < 0 ? Math.max(0, j + L) : Math.min(L, j);
 +            return i <= j;
-+        } catch (PyException e) {
++        } catch (PyBaseException e) {
 +            throw e;
 +        } catch (Throwable t) {
 +            throw new InterpreterError(t, "non-python exception)");
 +        }
 +    }
 +
-     // Plumbing (Jython 2) -------------------------------------------
- 
-     // @formatter:off
+     private static PySlice.Indices getSliceIndices(CodepointDelegate s,
+             Object start, Object end) throws PyBaseException {
+         try {

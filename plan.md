@@ -16,7 +16,7 @@ wins and the agent should not be adopted.
 |---|---|
 | Plugin (`guide.md`, `hooks/`, `skills/`, `tools/`) | **Done** for the new `main`; not yet tried in a real porting session |
 | Agent (`agent/`) | **Step 1 done** for the new `main` with `--billing plan`; not yet tried with a real Claude session. `--billing api` is broken (see step 3) |
-| Evals (`evals/`) | Valid on the old `main` (`5f132d57c`) only. **Don't run `--reduced` against the new one**: every run would be graded unsolved |
+| Evals (`evals/`) | **Step 2 done** for `main` at `5d5b0d2fb`: pass `--base 5d5b0d2fb`. Not yet run with Claude |
 | Pilot | Finished on the old `main`: 6 runs, about $3.23 API-equivalent, 7 minutes and 20% of a Pro five-hour session each. It showed that sign-in, sandbox, caps and resume work; its results don't carry over |
 
 What changed underneath us:
@@ -88,7 +88,20 @@ Done when:
 - replaying session commands against the fake local API shows no new refusals
   and the same isolation as before.
 
-## Step 2: Rebuild the evals
+## Step 2: Rebuild the evals (done 2026-12-15)
+
+What differs from the plan below:
+
+- The 3 added "write" targets are `int.bit_length`, `list.copy` and
+  `str.casefold`. The pilot targets are `list.index`, `str.startswith` and
+  `dict.pop`. `dict.pop` can't count, because Jython prints no `KeyError`
+  properly and so its main error can't be checked.
+- Jython's own test `StaticTYPETest`, "A race takes place", fails at random on
+  untouched code: 1 time in 12 on an idle machine and 8 in 31 on a busy one. The
+  gate and the grader ignore exactly that failure, and the task text, which both
+  arms get, says so.
+- A deliberately wrong patch must also fix something, so that it can't pass the
+  self-check merely by failing to start.
 
 About an hour of Claude's time, mostly builds. Uses no eval runs.
 
@@ -171,6 +184,10 @@ measurement is done.
 - `[1, 2] + [3]` gives `[3, 1, 2]`.
 - `{1.0: 1}[1]` gives `<null>` instead of `1`.
 - `"a".upper(1)` returns `'A'` instead of raising `TypeError`.
+- `@Default("False")` on an exposed parameter gives `true` (`Exposer.eval`).
+- A `KeyError` prints its key without quotes if it is a `str`, and prints nothing
+  for other keys, such as `{}.pop(1)` once `dict.pop` exists.
+- `StaticTYPETest`, "A race takes place", fails at random (see step 2).
 - `str.expandtabs` can fail with a Java `ArithmeticException` (division by zero).
   Leave this one for the evals.
 

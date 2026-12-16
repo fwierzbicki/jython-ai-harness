@@ -4,13 +4,14 @@
 
 Usage: uv run python -m evals.run --billing {plan,api} SIZE [--max-runs N]
 
-SIZE is --pilot (3 tasks, 1 repeat), --reduced (12 tasks, 2 repeats) or --full
+SIZE is --pilot (3 tasks of its own, 1 repeat), --reduced (12 tasks, 2 repeats) or --full
 (24 tasks, 3 repeats). Each repeat of a task runs both arms: "baseline", one
 session with the plugin, and "agent". Run the same command again to carry on
 after a usage limit, --max-runs or Ctrl-C.
 
 The first run freezes the experiment's configuration, so that a change to the
-agent, the tasks or the Jython commit cannot be mixed into it unnoticed.
+agent or the tasks cannot be mixed into it unnoticed. It also pins the Jython
+commit (--base, or HEAD), which later runs use even if the checkout moves on.
 --dry-run builds the workspaces and prints the session options without
 calling Claude.
 """
@@ -24,7 +25,7 @@ from evals import compare, grade, tasks
 
 RESULTS = Path(__file__).resolve().parent / "results"
 SIZES = {"pilot": (lambda t: t.pilot, 1), "reduced": (lambda t: t.reduced, 2),
-         "full": (lambda t: True, 3)}
+         "full": (lambda t: not t.pilot, 3)}
 TURNS, SECONDS = 150, 45 * 60  # for each run, in either arm
 GIVE_UP = 3  # consecutive failures outside the model
 EXIT_PAUSED = 3
@@ -64,6 +65,25 @@ def freeze(out, config):
             "comparable. Undo the change, or start again with another --name.")
 
 
+def pinned(out, jython, rev):
+    """The commit to use: the experiment's own if it has started, else rev or HEAD."""
+    file = out / "config.json"
+    if rev is None and file.exists():
+        rev = json.loads(file.read_text(encoding="utf-8"))["base"]
+    return workspace.git("rev-parse", "--verify", f"{rev or 'HEAD'}^{{commit}}",
+                         cwd=jython).strip()
+
+
+def cases_before(out, selected, jython, base):
+    """{target: its cases that fail untouched}, worked out once for an experiment."""
+    file = out / "untouched.json"
+    if not file.exists():
+        print("Running the cases on an untouched checkout", flush=True)
+        found = grade.untouched(list(selected.values()), jython, base)
+        file.write_text(json.dumps(found, indent=2), encoding="utf-8")
+    return json.loads(file.read_text(encoding="utf-8"))
+
+
 def schedule(names, reps):
     """All runs, with tasks shuffled and the arm that goes first alternating."""
     rng = random.Random(0)
@@ -83,10 +103,12 @@ def attempt(task, arm, ws, budget, out, cpython, api, run=session.run, work=port
         r = work(ws, task.target, budget, out, cpython, run=run, log=lambda m: None, api=api)
         (out / "report.json").write_text(json.dumps(port.asdict(r), indent=2), encoding="utf-8")
         # The agent's word is its gate's verdict, not Claude's
-        return {"claimed": r.outcome in ("ported", "unchanged"), "stopped": r.stopped, "rounds": r.rounds}
+        return {"claimed": r.outcome in ("ported", "unchanged"), "stopped": r.stopped,
+                "rounds": r.rounds, "early": r.outcome == "unchanged"}
     reply = run(ws, "port", port.TASK.format(target=task.target), budget, out / "port.jsonl",
                 cpython=cpython, api=api)
-    return {"claimed": port.claimed_complete(reply.text), "stopped": reply.stopped, "rounds": 0}
+    return {"claimed": port.claimed_complete(reply.text), "stopped": reply.stopped, "rounds": 0,
+            "early": False}
 
 
 def append(file, row):
@@ -120,11 +142,12 @@ def execute(task, arm, rep, config, out, jython, usd_left):
     finally:
         ws.remove()
     (traces / "port.patch").write_text(patch, encoding="utf-8")
-    graded = grade.grade(task, patch, jython, config["base"])
+    graded = grade.grade(task, patch, jython, config["untouched"][task.target], config["base"])
     (traces / "grade.json").write_text(json.dumps(graded, indent=2), encoding="utf-8")
     costs = [s["cost_usd"] for s in budget.sessions.values()]
     return {"task": task.target, "arm": arm, "rep": rep, "stratum": task.stratum, **result,
-            **{k: graded[k] for k in ("solved", "passed", "cases", "tests_added")},
+            **{k: graded[k] for k in ("solved", "passed", "cases", "fixed", "to_fix",
+                                        "broken", "tests_added")},
             "failures": [f.split(":")[0] for f in graded["failures"]],
             "cost_usd": None if None in costs else sum(costs),
             "tokens": tokens(budget), "turns": budget.turns_used, "seconds": seconds}
@@ -192,6 +215,8 @@ def main():
     ap.add_argument("--max-runs", type=int, help="stop after this many runs")
     ap.add_argument("--name", help="experiment name (default: its size)")
     ap.add_argument("--jython", type=Path, default=Path.cwd())
+    ap.add_argument("--base", help="Jython commit to start from (default: HEAD; an experiment "
+                    "already started keeps its own)")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
     if args.billing == "api" and args.max_usd is None:
@@ -203,7 +228,7 @@ def main():
     selected = {t.target: t for t in tasks.load() if chosen(t)}
     out = RESULTS / (args.name or args.size)
     try:
-        base = workspace.git("rev-parse", "HEAD", cwd=args.jython).strip()
+        base = pinned(out, args.jython, args.base)
         config = {"name": out.name, "tasks": sorted(selected), "reps": reps, "base": base,
                   "model": session.MODEL, "effort": session.EFFORT, "turns": TURNS,
                   "seconds": SECONDS, "billing": args.billing, "harness": fingerprint()}
@@ -215,6 +240,7 @@ def main():
                 raise session.SetupError("The sandbox needs bubblewrap and socat: "
                                          "sudo apt-get install bubblewrap socat")
         freeze(out, config)
+        config["untouched"] = cases_before(out, selected, args.jython, base)
     except (session.SetupError, workspace.WorkspaceError) as e:
         print(e, file=sys.stderr)
         return 2

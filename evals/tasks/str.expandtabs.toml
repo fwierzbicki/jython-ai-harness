@@ -1,5 +1,5 @@
 target = "str.expandtabs"
-stratum = "expose"
+stratum = "finish"
 reduced = true
 pilot = false
 
@@ -17,9 +17,9 @@ cases = '''
 
 "\t\t".expandtabs(3)
 
-"ab\tc\nd\te".expandtabs(4)
+"ab\tc\nd\te".expandtabs(4) == "ab  c\nd   e"
 
-"ab\r\tc".expandtabs(4)
+"ab\r\tc".expandtabs(4) == "ab\r    c"
 
 "ab\tc".expandtabs(0)
 

@@ -1,5 +1,5 @@
 target = "str.count"
-stratum = "expose"
+stratum = "finish"
 reduced = true
 pilot = false
 

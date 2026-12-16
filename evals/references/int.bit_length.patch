@@ -1,0 +1,12 @@
+diff --git a/core/src/main/java/org/python/core/PyLong.java b/core/src/main/java/org/python/core/PyLong.java
+index b34be7f..c0e73b3 100644
+--- a/core/src/main/java/org/python/core/PyLong.java
++++ b/core/src/main/java/org/python/core/PyLong.java
+@@ -313,6 +313,7 @@ public class PyLong implements /* PyDict.Key, */ WithClass {
+     }
+ 
+     // @ExposedMethod(doc = BuiltinDocs.long_bit_length_doc)
++    @PythonMethod
+     static int bit_length(Object self) {
+         try {
+             BigInteger v = convertToBigInteger(self);

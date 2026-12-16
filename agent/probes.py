@@ -23,7 +23,7 @@ LIMITS = """\
   list("ab"), tuple([1]) or float("2.5").
 - The wording of errors is wrong throughout for a wrong number of arguments, an
   unknown keyword, an argument that cannot be converted to int, and any message
-  that names NoneType.
+  that names NoneType. A KeyError prints its key without quotes or not at all.
 - Sizes beyond a Java int are not supported.
 """
 

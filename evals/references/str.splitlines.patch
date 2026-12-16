@@ -1,20 +1,15 @@
 diff --git a/core/src/main/java/org/python/core/PyUnicode.java b/core/src/main/java/org/python/core/PyUnicode.java
-index ddc07bf..9ae6ec1 100644
+index de579d2..4fe7f2a 100644
 --- a/core/src/main/java/org/python/core/PyUnicode.java
 +++ b/core/src/main/java/org/python/core/PyUnicode.java
-@@ -4462,6 +4462,15 @@ public class PyUnicode implements CraftedPyObject, PyDict.Key {
-         }
+@@ -1537,8 +1537,8 @@ public class PyUnicode implements WithClass, PyDict.Key {
+      *     caused the split
+      * @return the list of lines
+      */
+-    @Exposed.PythonMethod
+-    PyList splitlines(boolean keepends) {
++    @Exposed.PythonMethod(positionalOnly = false)
++    PyList splitlines(@Default("0") boolean keepends) {
+         return splitlines(delegate, keepends);
      }
  
-+    // Compare CPython unicode_splitlines_impl in unicodeobject.c
-+    @PythonMethod(value = "splitlines", primary = false)
-+    PyList str_splitlines(int keepends) { return splitlines(delegate, keepends != 0); }
-+
-+    @PythonMethod(value = "splitlines", positionalOnly = false)
-+    static PyList str_splitlines(String self, @Default("0") int keepends) {
-+        return splitlines(adapt(self), keepends != 0);
-+    }
-+
-     // Plumbing (Jython 2) -------------------------------------------
- 
-     // @formatter:off

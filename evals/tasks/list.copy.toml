@@ -1,0 +1,50 @@
+target = "list.copy"
+stratum = "write"
+reduced = false
+pilot = false
+
+# Python sessions, separated by blank lines. CPython supplies the answers.
+cases = '''
+[1, 2].copy() == [1, 2]
+
+[].copy() == []
+
+x = [1, 2]
+y = x.copy()
+y is x
+y == x
+
+x = [1, 2]
+y = x.copy()
+y.append(3)
+x == [1, 2]
+len(y)
+
+x = [[1], 2]
+y = x.copy()
+y[0] is x[0]
+
+x = [1]
+y = x.copy()
+x.append(2)
+y == [1]
+
+type([1].copy())
+
+x = []
+x.append(x)
+x.copy()[0] is x
+
+[None, "a", 1.5].copy() == [None, "a", 1.5]
+
+x = [3, 1]
+y = x.copy()
+y.reverse()
+x == [3, 1]
+
+len("ab".split("b").copy())
+
+x = [1, 2]
+x.copy().clear() is None
+len(x)
+'''

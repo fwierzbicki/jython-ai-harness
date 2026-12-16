@@ -1,24 +1,23 @@
 diff --git a/core/src/main/java/org/python/core/PyList.java b/core/src/main/java/org/python/core/PyList.java
-index ba883cb..ecf8839 100644
+index bec7470..2a9a699 100644
 --- a/core/src/main/java/org/python/core/PyList.java
 +++ b/core/src/main/java/org/python/core/PyList.java
-@@ -17,6 +17,9 @@ import java.util.function.Function;
- import java.util.function.Supplier;
- 
- import org.python.base.InterpreterError;
-+import org.python.core.Exposed.Default;
-+import org.python.core.Exposed.KeywordOnly;
-+import org.python.core.Exposed.PythonMethod;
- import org.python.core.PyObjectUtil.NoConversion;
+@@ -18,7 +18,9 @@ import java.util.function.Supplier;
  import org.python.core.PySlice.Indices;
- import org.python.core.PyType.Spec;
-@@ -459,7 +462,8 @@ public class PyList implements List<Object>, CraftedPyObject {
-      * @return the popped item
-      */
-     // @ExposedMethod(defaults = "-1", doc = BuiltinDocs.list_pop_doc)
--    final synchronized Object list_pop(int n) {
-+    @PythonMethod("pop")
-+    final synchronized Object list_pop(@Default("-1") int n) {
+ import org.python.core.PyUtil.NoConversion;
+ import org.python.support.InterpreterError;
++import org.python.types.Exposed.Default;
+ import org.python.types.Exposed.DocString;
++import org.python.types.Exposed.KeywordOnly;
+ import org.python.types.Exposed.PythonMethod;
+ import org.python.types.Feature;
+ import org.python.types.TypeSpec;
+@@ -478,7 +480,7 @@ public class PyList implements List<Object>, WithClass {
+             Remove and return item at index (default last).
+ 
+             Raises IndexError if list is empty or index is out of range.""")
+-    final synchronized Object pop(int n) {
++    final synchronized Object pop(@Default("-1") int n) {
          int size = size();
          if (size == 0) {
-             throw new IndexError("pop from empty list");
+             throw PyErr.format(PyExc.IndexError, "pop from empty list");

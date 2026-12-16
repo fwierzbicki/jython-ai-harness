@@ -1,7 +1,7 @@
 target = "str.partition"
-stratum = "expose"
+stratum = "finish"
 reduced = true
-pilot = true
+pilot = false
 
 # Python sessions, separated by blank lines. CPython supplies the answers.
 cases = '''
@@ -36,4 +36,6 @@ len(t)
 "abc".partition(1)
 
 "abc".partition(b"b")
+
+"abc".partition(("b",))
 '''

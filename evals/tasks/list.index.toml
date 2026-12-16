@@ -1,0 +1,33 @@
+target = "list.index"
+stratum = "finish"
+reduced = false
+pilot = true
+
+# Python sessions, separated by blank lines. CPython supplies the answers.
+cases = '''
+[1, 2, 3].index(2)
+
+["a", "b"].index("b")
+
+[1, 2, 1].index(1, 1)
+
+[1, 2, 3].index(3, -1)
+
+[1, 2, 3].index(1, -100)
+
+[1, 2, 3].index(3, 0, 100)
+
+[1, 2.0, True].index(2)
+
+[0, 1].index(True)
+
+[None, 1].index(None)
+
+[1, 2, 3].index(4)
+
+[1, 2, 3].index(1, 1)
+
+[1, 2, 3].index(3, 0, 2)
+
+[].index("a")
+'''

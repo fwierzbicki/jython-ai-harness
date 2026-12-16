@@ -1,18 +1,16 @@
 diff --git a/core/src/main/java/org/python/core/PyLong.java b/core/src/main/java/org/python/core/PyLong.java
-index 319959c..732f406 100644
+index b34be7f..c93f8b8 100644
 --- a/core/src/main/java/org/python/core/PyLong.java
 +++ b/core/src/main/java/org/python/core/PyLong.java
-@@ -13,6 +13,9 @@ import java.util.Map;
- 
- import org.python.base.InterpreterError;
- import org.python.base.MissingFeature;
-+import org.python.core.Exposed.Default;
-+import org.python.core.Exposed.KeywordOnly;
-+import org.python.core.Exposed.PythonMethod;
- import org.python.core.PyObjectUtil.NoConversion;
- import org.python.core.Slot.EmptyException;
- import org.python.core.stringlib.FloatFormatter;
-@@ -512,6 +515,30 @@ public class PyLong extends AbstractPyObject implements PyDict.Key {
+@@ -23,6 +23,7 @@ import org.python.support.InterpreterError;
+ import org.python.types.Exposed;
+ import org.python.types.Exposed.DocString;
+ import org.python.types.Exposed.Default;
++import org.python.types.Exposed.KeywordOnly;
+ import org.python.types.Exposed.PositionalOnly;
+ import org.python.types.Exposed.PythonMethod;
+ import org.python.types.Exposed.PythonNewMethod;
+@@ -312,6 +313,34 @@ public class PyLong implements /* PyDict.Key, */ WithClass {
          }
      }
  
@@ -23,16 +21,20 @@ index 319959c..732f406 100644
 +            throws Throwable {
 +        boolean little = byteorder.toString().equals("little");
 +        if (!little && !byteorder.toString().equals("big")) {
-+            throw new ValueError("byteorder must be either 'little' or 'big'");
++            throw PyErr.format(PyExc.ValueError, "byteorder must be either 'little' or 'big'");
 +        }
-+        if (length < 0) { throw new ValueError("length argument must be non-negative"); }
++        if (length < 0) {
++            throw PyErr.format(PyExc.ValueError, "length argument must be non-negative");
++        }
 +        BigInteger v = asBigInteger(self);
 +        boolean sign = Abstract.isTrue(signed);
 +        if (!sign && v.signum() < 0) {
-+            throw new OverflowError("can't convert negative int to unsigned");
++            throw PyErr.format(PyExc.OverflowError, "can't convert negative int to unsigned");
 +        }
 +        int bits = v.signum() == 0 ? 0 : v.bitLength() + (sign ? 1 : 0);
-+        if (bits > 8L * length) { throw new OverflowError("int too big to convert"); }
++        if (bits > 8L * length) {
++            throw PyErr.format(PyExc.OverflowError, "int too big to convert");
++        }
 +        byte[] b = new byte[length];
 +        for (int i = 0; i < length; i++) {
 +            b[little ? i : length - 1 - i] = v.shiftRight(8 * i).byteValue();
@@ -40,6 +42,6 @@ index 319959c..732f406 100644
 +        return new PyBytes(b);
 +    }
 +
-     // @ExposedMethod(doc = BuiltinDocs.long___format___doc)
-     static final Object __format__(Object self, Object formatSpec) {
- 
+     // @ExposedMethod(doc = BuiltinDocs.long_bit_length_doc)
+     static int bit_length(Object self) {
+         try {

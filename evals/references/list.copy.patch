@@ -1,0 +1,16 @@
+diff --git a/core/src/main/java/org/python/core/PyList.java b/core/src/main/java/org/python/core/PyList.java
+index bec7470..7db15a6 100644
+--- a/core/src/main/java/org/python/core/PyList.java
++++ b/core/src/main/java/org/python/core/PyList.java
+@@ -366,6 +366,11 @@ public class PyList implements List<Object>, WithClass {
+         list.clear();
+     }
+ 
++    // Compare CPython list_copy_impl in listobject.c
++    @PythonMethod
++    @DocString("Return a shallow copy of the list.")
++    final synchronized PyList copy() { return new PyList(list); }
++
+     /**
+      * Return the number elements in the list that are Python-equal to the
+      * argument.
