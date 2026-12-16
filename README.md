@@ -1,8 +1,33 @@
 # jython-ai-harness
 
-An AI harness for developing Jython 3, the `main` branch of
-[jython/jython](https://github.com/jython/jython), packaged as a plugin for
-Claude Code. It adds nothing to the Jython repository.
+Jython 3 needs Python's built-in methods rewritten in Java, each matching
+CPython down to its error messages. The work is repetitive and easy to get
+subtly wrong. This project uses Claude to do it, and checks the results against
+CPython itself.
+
+It has three parts:
+
+- **A Claude Code plugin** for working on Jython 3 with Claude: a project guide,
+  skills for common tasks, and hooks that protect generated files and the
+  testing bar.
+- **An autonomous port agent**, built on the Claude Agent SDK. One session
+  writes probes from CPython's source, and another writes the Java without
+  seeing them first. Ordinary code then runs the unit tests and compares Jython
+  with CPython on the probes; Claude's opinion of its own work doesn't count.
+  Failures go back for up to three repairs. Claude can set a probe aside as
+  unrelated to the port, but each one is listed for a person to review.
+- **Evals** that ask whether the agent is worth its extra steps. They compare it
+  with a single Claude session that has only the plugin, on 24 tasks with hidden
+  test cases.
+
+**Status:** the agent and evals are built, but only the evals' pilot has been
+run, and both arms solved all of it, so there is no evidence so far that the
+agent beats the plugin alone. The result of the full comparison will be reported
+here either way.
+
+The harness is for the `main` branch of
+[jython/jython](https://github.com/jython/jython) and adds nothing to that
+repository.
 
 | Part | Purpose |
 |---|---|
@@ -99,8 +124,8 @@ It needs [uv](https://docs.astral.sh/uv/) and, on Linux, `bubblewrap` and
 
 `evals/` compares the agent (after) with one Claude session that has only the
 plugin (before), on 24 targets with hidden cases answered by CPython: 12 that
-exist but are partly wrong, and 12 that are missing. It has not been run yet:
-until it has, there is no evidence that the agent is better.
+exist but are partly wrong, and 12 that are missing. Only the pilot has been run,
+and both arms solved all of it: there is no evidence yet that the agent is better.
 
     uv run python -m evals.run --pilot --billing plan --dry-run   # no usage
     uv run python -m evals.run --pilot --billing plan             # 6 runs
@@ -114,6 +139,12 @@ or `HEAD`), so you can update the checkout meanwhile. The pilot uses 3 targets o
 its own and shows what a run costs; choose between `--reduced` and `--full` (144
 runs) from that, before looking at which arm is ahead. Both arms get the same
 model, effort, tools, sandbox, turns and time.
+
+To find something out before measuring, such as whether a target is too easy, run
+chosen targets once, in one arm if you like. These runs don't count towards a
+measurement:
+
+    uv run python -m evals.run --tasks list.sort --arm baseline --name check --billing plan
 
 A port is *solved* when every hidden case matches, the unit tests pass in a
 fresh checkout, `bar_guard.py` finds nothing and only `core/src/` and

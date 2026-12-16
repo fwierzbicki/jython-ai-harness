@@ -14,13 +14,14 @@ LIMITS = """\
   comparison, or `not` and unary + on a variable.
 - The binary operators are + - * & | ^ only, with no in-place form such as +=.
   list + list gives its items in the wrong order.
-- A list or bytes has no useful repr. A str inside a tuple prints without
-  quotes, and a str containing a quote, a backslash, a control character or a
-  lone surrogate prints wrongly. Compare such values with == instead.
+- A list or bytes has no useful repr. Inside a tuple a str prints without
+  quotes and a bool as true or false, so do not gather results in a tuple: give
+  each its own line. A str containing a quote, a backslash, a control character
+  or a lone surrogate prints wrongly. Compare such values with == instead.
 - len(dict), iterating over a dict and `in` a dict do not work. None does not
   work as a dict key, and 1.0 does not find the key 1.
 - str, list, tuple and float do not convert an argument: there is no str(3),
-  list("ab"), tuple([1]) or float("2.5").
+  list("ab"), tuple([1]) or float("2.5"). slice() cannot be called at all.
 - The wording of errors is wrong throughout for a wrong number of arguments, an
   unknown keyword, an argument that cannot be converted to int, and any message
   that names NoneType. A KeyError prints its key without quotes or not at all.
