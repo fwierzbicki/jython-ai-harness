@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT-0
 """Test the port agent offline: nothing here starts Claude, Gradle or Jython."""
 
-import json, os, subprocess, sys, tempfile, unittest
+import dataclasses, json, os, subprocess, sys, tempfile, unittest
 from pathlib import Path
 from unittest import mock
 
@@ -14,7 +14,9 @@ try:
 except ImportError as e:
     raise unittest.SkipTest(f"run with `uv run`: {e}")
 
-HINTS = {"c": "Objects/unicodeobject.c:1", "java": "PyUnicode.java:1"}
+MISSING = port.Start("Objects/unicodeobject.c:1", "PyUnicode.java:1", exists=False,
+                     names=("len", "str.find"))
+EXISTS = dataclasses.replace(MISSING, exists=True)
 
 
 def git(cwd, *args):
@@ -174,7 +176,9 @@ class SessionTest(Temp):
 class PortTest(Temp):
     """The loop, with a scripted Claude and a scripted gate."""
 
-    def port(self, replies, verdicts, snippets=('"a".partition("b")',), budget=None):
+    SNIPPETS = tuple(f'"a".partition("{i}")' for i in range(port.MIN_PROBES))
+
+    def port(self, replies, verdicts, snippets=SNIPPETS, budget=None, start=MISSING, before=()):
         self.calls, self.checked = [], []
         replies, verdicts = iter(replies), iter(verdicts)
 
@@ -187,14 +191,14 @@ class PortTest(Temp):
                 raise reply
             return reply
 
-        def check(ws, sources):
+        def check(ws, target, sources):
             self.checked.append(list(sources))
             return next(verdicts)
 
         with mock.patch.object(port, "usable", lambda ws, t, s, c: (list(s), [])):
             return port.port(self.ws, "str.partition", budget or session.Budget(), self.top,
-                             "python3.11", run=run, check=check, hints=HINTS,
-                             log=lambda m: None)
+                             "python3.11", run=run, check=check, start=start,
+                             try_probes=lambda ws, t, s: list(before), log=lambda m: None)
 
     DONE = session.Reply("s1", "All good.\nPORT COMPLETE")
     BAD = gate.Failure("tests", "FooTest: one")
@@ -202,7 +206,50 @@ class PortTest(Temp):
     def test_passes_first_time(self):
         r = self.port([self.DONE], [[]])
         self.assertEqual(("ported", True, 0), (r.outcome, r.claimed, r.rounds))
-        self.assertEqual(["port", "probe"], [c[0] for c in self.calls])
+        self.assertEqual(["probe", "port"], [c[0] for c in self.calls])
+
+    def test_nothing_to_do(self):
+        r = self.port([], [], start=EXISTS)
+        self.assertEqual(("unchanged", list(self.SNIPPETS)), (r.outcome, r.probes))
+        self.assertEqual(["probe"], [c[0] for c in self.calls])  # no porting session
+
+    def test_existing_target_is_finished(self):
+        wrong = gate.Failure("probe", "differs", self.SNIPPETS[0])
+        r = self.port([self.DONE], [[]], start=EXISTS, before=[wrong])
+        self.assertEqual(("ported", True, [wrong.source]), (r.outcome, r.existed, r.wrong_before))
+        prompt = self.calls[1][1]
+        self.assertIn("already exists in Jython", prompt)
+        self.assertNotIn(wrong.source, prompt)  # or the port could simply fit the probes
+
+    def test_too_few_probes_do_not_mean_finished(self):
+        r = self.port([self.DONE], [[]], start=EXISTS, snippets=self.SNIPPETS[1:])
+        self.assertEqual("ported", r.outcome)
+        # Nor do enough to begin with, once some are set aside
+        absent = gate.Failure("probe", "differs", self.SNIPPETS[0], missing="ord")
+        r = self.port([self.DONE], [[]], start=EXISTS, before=[absent])
+        self.assertEqual(["probe", "port"], [c[0] for c in self.calls])
+        self.assertEqual([{"source": absent.source, "why": "Jython has no ord"}], r.rejected)
+
+    def test_probe_needing_another_name_is_set_aside(self):
+        absent = gate.Failure("probe", "differs", self.SNIPPETS[0], missing="ord")
+        r = self.port([self.DONE], [[absent]])
+        self.assertEqual(("ported", 0, 1), (r.outcome, r.rounds, len(r.rejected)))
+        self.assertNotIn(absent.source, r.probes)
+
+    def test_every_probe_set_aside_is_not_a_pass(self):
+        absent = gate.Failure("probe", "differs", self.SNIPPETS[0], missing="ord")
+        r = self.port([self.DONE], [[absent]], snippets=self.SNIPPETS[:1])
+        self.assertEqual("failed", r.outcome)
+
+    def test_probes_can_use_up_the_budget(self):
+        r = self.port([], [], budget=session.Budget(turns=0))
+        self.assertEqual(("stopped", "turns"), (r.outcome, r.stopped))
+
+    def test_both_arms_task_fits_either_kind(self):
+        self.assertIn("may be missing, or exist", port.TASK)
+        names = self.port([self.DONE], [[]]) and self.calls[0][1]
+        self.assertIn("only these exist\n  (and `str.partition`, when finished): len, str.find.",
+                      names)
 
     def test_repairs_in_the_same_session(self):
         r = self.port([self.DONE, self.DONE], [[self.BAD], []])
@@ -220,17 +267,18 @@ class PortTest(Temp):
     def test_a_cap_ends_the_work(self):
         r = self.port([session.Reply("s1", "", stopped="turns")], [[self.BAD]])
         self.assertEqual(("stopped", "turns", 0), (r.outcome, r.stopped, r.rounds))
-        self.assertEqual(1, len(self.calls))
+        self.assertEqual(2, len(self.calls))
 
     def test_service_failure_propagates(self):
         with self.assertRaises(session.SessionError):
             self.port([session.SessionError("500")], [])
 
     def test_dismissed_probe_is_reported(self):
-        source = '"a".partition("b")'
+        source = self.SNIPPETS[0]
         probe = gate.Failure("probe", "differs", source)
         reply = session.Reply("s1", "UNRELATED 2: shared argument parser\nPORT COMPLETE")
-        r = self.port([self.DONE, reply], [[self.BAD, probe], []])
+        r = self.port([self.DONE, reply], [[self.BAD, probe], []],
+                      snippets=[source])
         self.assertEqual("ported", r.outcome)
         self.assertEqual([[source], []], self.checked)
         self.assertEqual([{"source": source, "reason": "shared argument parser"}], r.unrelated)
@@ -266,6 +314,37 @@ class WorkspaceTest(Temp):
         git(self.ws.jython, "commit", "-q", "-a", "-m", "sneaky")
         self.assertEqual(["README is outside core/src/ and build-tools/"],
                          [f.detail for f in gate.scope(self.ws)])
+
+    def test_kernel_tests_count_as_tests(self):
+        path = self.ws.jython / "core/src/kernelTest/java/NewTest.java"
+        path.parent.mkdir(parents=True)
+        path.write_text("class NewTest {}\n")
+        self.assertEqual([], gate.has_tests(self.ws))
+
+    def test_junit_names_this_builds_failures(self):
+        results = self.ws.jython / "core/build/test-results"
+
+        def report(suite, case, text):
+            file = results / suite / f"TEST-{case}.xml"
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(f'<testsuite><testcase classname="{case}" name="t()">'
+                            f'<failure message="{text}"/></testcase></testsuite>')
+
+        def build(returncode):
+            def fake(ws, *args):
+                report("kernelTest", "KernelT", "new")
+                return subprocess.CompletedProcess(args, returncode, "output", "")
+            return mock.patch.object(gate, "gradle", fake)
+        report("test", "PyListT", "old")
+        report("kernelTest", "KernelT", "old")
+        with build(1):
+            self.assertEqual(["kernelTest: KernelT: t()\nnew"],
+                             [f.detail for f in gate.junit(self.ws)])
+        with build(0):
+            self.assertEqual([], gate.junit(self.ws))
+        with mock.patch.object(gate, "gradle", lambda ws, *a:
+                               subprocess.CompletedProcess(a, 1, "no toolchain", "")):
+            self.assertEqual(["no toolchain"], [f.detail for f in gate.junit(self.ws)])
 
     def test_deliver_leaves_the_checkout_alone(self):
         mine = self.top / "mine"
@@ -317,6 +396,63 @@ class ProbeTest(unittest.TestCase):
         self.assertEqual([], good)
         self.assertIn("IMPORT_NAME", bad)
         self.assertTrue(broken)
+
+    def unsupported(self, *sources):
+        live = ("LOAD_CONST LOAD_NAME LOAD_FAST STORE_NAME STORE_FAST PRINT_EXPR RESUME "
+                "RETURN_VALUE MAKE_FUNCTION GET_ITER FOR_ITER JUMP_BACKWARD BINARY_OP "
+                "PUSH_NULL PRECALL CALL POP_TOP LOAD_GLOBAL").split()
+        frame = "\n".join(f"case Opcode311.{op}:" for op in live)
+        return probes.unsupported(sources, sys.executable, frame + "case Opcode311.NB_ADD ->")
+
+    @unittest.skipUnless(sys.version_info[:2] == (3, 11), "opcodes are those of 3.11")
+    def test_compound_statements(self):
+        self.assertEqual([[]] * 4, self.unsupported(
+            "def f(x):\n    return x + x\n\nf(2)", "for c in 'ab': c", "(lambda x: x)(1)",
+            "x = 1\nx"))
+        # As at the prompt, the next statement needs a blank line before it
+        self.assertTrue(self.unsupported("for c in 'ab': c\n5")[0])
+
+    @unittest.skipUnless(sys.version_info[:2] == (3, 11), "opcodes are those of 3.11")
+    def test_opcodes_inside_functions(self):
+        for source in ("def f(x): return x / 2\n\nf(2)", "(lambda: (lambda x: not x))()",
+                       "def f(x):\n    x += 1\n    return x\n\nf(1)"):
+            self.assertTrue(self.unsupported(source)[0], source)
+
+    def test_names(self):
+        names = probes.names(sys.executable, ["str", "int"])
+        self.assertLessEqual({"ord", "str.find", "int.bit_count"}, set(names))
+        self.assertFalse([n for n in names if "_" == n.rpartition(".")[2][0]])
+
+    def test_blame(self):
+        def blame(target, source, got, want=()):
+            return gate.blame(target, {"source": source, "got": {"exceptions": [got]},
+                                       "want": {"exceptions": list(want)}})
+        no_ord = "NameError: name 'ord' is not defined"
+        no_copy = "AttributeError: 'list' object has no attribute 'copy'"
+        self.assertEqual("ord", blame("str.find", 'ord("a".find("a"))', no_ord))
+        self.assertEqual("list.copy", blame("str.join", '"".join([].copy())', no_copy))
+        # The target itself, however it is reached
+        self.assertIsNone(blame("builtins.ord", 'ord("a")', no_ord))
+        self.assertIsNone(blame("list.copy", "[].copy()", no_copy))
+        self.assertIsNone(blame("int.bit_count", "True.bit_count()",
+                                "AttributeError: 'bool' object has no attribute 'bit_count'"))
+        self.assertEqual("bytes.find", blame(
+            "str.find", 'b"a".find(b"a")', "AttributeError: 'bytes' object has no attribute 'find'"))
+        # The port's own code looked for it, or CPython says the same
+        self.assertIsNone(blame("str.join", '"".join([])', no_copy))
+        self.assertIsNone(blame("str.find", '"a".find(ord)', no_ord, [no_ord]))
+        self.assertIsNone(blame("str.find", '"a".find("a")', "TypeError: no"))
+
+    def test_lacking(self):
+        def conform(*lines):
+            return mock.patch.object(gate, "conform", lambda ws, sources: [
+                {"want": {}, "got": {"stdout": [], "exceptions": list(lines)}}])
+        with conform("NameError: name 'ord' is not defined",
+                     "AttributeError: type object 'str' has no attribute 'find'"):
+            self.assertEqual({"ord", "str.find"},
+                             gate.lacking(None, ["len", "ord", "str.find"]))
+            with self.assertRaises(workspace.WorkspaceError):
+                gate.lacking(None, ["ord"])
 
     def test_mentions(self):
         self.assertTrue(gate.mentions("str.find", '"a".find("a")'))
